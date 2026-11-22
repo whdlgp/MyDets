@@ -154,6 +154,21 @@ def stop_train(name: str) -> bool:
     return running
 
 
+def choose_device(device: str | None) -> str:
+    """Return the given device, or the first gpu when available and cpu otherwise.
+
+    Args:
+        device: cuda:<index> or cpu, None for the default.
+    """
+    if device is not None:
+        return device
+
+    # the default device needs torch, which the other commands do not load
+    from tasks.devices import default_device
+
+    return default_device()
+
+
 def train():
     """Start a training on a config in the background, which continues from last.pt when there is one.
 
@@ -163,14 +178,7 @@ def train():
     parser.add_argument("config", type=Path, help="config file, such as configs\\<config>.yaml")
     parser.add_argument("--device", help="cuda:<index> or cpu, the first gpu when available by default")
     args = parser.parse_args()
-    device = args.device
-
-    if device is None:
-        # the default device needs torch, which the other commands do not load
-        from tasks.devices import default_device
-
-        device = default_device()
-
+    device = choose_device(args.device)
     start_train(args.config, device)
     output = OutputDirectory.from_config(args.config)
     print(f"Started: {output.path} on {device}, pid {read_pid(output.pid)['pid']}")
@@ -179,7 +187,7 @@ def train():
 def runs():
     """List the trainings in runs/, show the status of one, stop one or resume one.
 
-    Usage: runs list | status <name> | stop <name> | resume <name> --device cuda:1
+    Usage: runs list | status <name> | stop <name> | resume <name> [--device cuda:1]
     """
     parser = argparse.ArgumentParser(description="Manage the trainings in runs/.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -190,7 +198,7 @@ def runs():
     stop_parser.add_argument("name", help="training name, the folder name in runs/")
     resume_parser = commands.add_parser("resume", help="start a stopped training again, from last.pt when there is one")
     resume_parser.add_argument("name", help="training name, the folder name in runs/")
-    resume_parser.add_argument("--device", required=True, help="cuda:<index> or cpu")
+    resume_parser.add_argument("--device", help="cuda:<index> or cpu, the first gpu when available by default")
     args = parser.parse_args()
 
     if args.command == "list":
@@ -215,5 +223,6 @@ def runs():
         print(f"Stopped: {args.name}" if stop_train(args.name) else f"Not running: {args.name}")
 
     else:
-        resume_train(args.name, args.device)
-        print(f"Started: {RUNS_DIR / args.name} on {args.device}, pid {read_pid(OutputDirectory(RUNS_DIR / args.name).pid)['pid']}")
+        device = choose_device(args.device)
+        resume_train(args.name, device)
+        print(f"Started: {RUNS_DIR / args.name} on {device}, pid {read_pid(OutputDirectory(RUNS_DIR / args.name).pid)['pid']}")
