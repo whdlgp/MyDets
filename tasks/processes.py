@@ -3,7 +3,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 
 import psutil
 
@@ -78,29 +77,3 @@ def stop_process(pid_path: Path) -> None:
         psutil.wait_procs(processes, timeout=10)
 
     pid_path.unlink(missing_ok=True)
-
-
-def follow_process(pid_path: Path, log_path: Path, position: int = 0) -> None:
-    """Print what a detached process writes to its log until the process ends.
-
-    Args:
-        pid_path: pid file of the process.
-        log_path: log file that the process writes.
-        position: byte of the log to start printing from, to skip what earlier processes wrote.
-    """
-    while True:
-        # the log is read after the check, so that the last output of an ended process is not missed
-        running = find_process(pid_path) is not None
-
-        with log_path.open("rb") as f:
-            f.seek(position)
-            chunk = f.read()
-
-        position += len(chunk)
-        sys.stdout.write(chunk.decode("utf-8", errors="replace"))
-        sys.stdout.flush()
-
-        if not running:
-            return
-
-        time.sleep(1)
