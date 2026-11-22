@@ -120,6 +120,9 @@ class TOODHead(Head):
         if len(set(in_channels)) != 1:
             raise ValueError(f"the head is shared over levels and needs equal channels, got {in_channels}")
 
+        if anchor_type not in ("anchor_free", "anchor_based"):
+            raise ValueError(f"unknown anchor_type {anchor_type}, expected anchor_free or anchor_based")
+
         self.anchor_type = anchor_type
         self.octave_base_scale = octave_base_scale
         self.initial_epochs = initial_epochs
@@ -198,9 +201,11 @@ class TOODHead(Head):
                 distances = (reg.exp() * scale).float().permute(0, 2, 3, 1).reshape(-1, 4)
                 centers = self.centers(batch_anchors) / stride
                 level_boxes = torch.cat([centers - distances[:, :2], centers + distances[:, 2:]], 1)
-            else:
+            elif self.anchor_type == "anchor_based":
                 deltas = (reg * scale).float().permute(0, 2, 3, 1).reshape(-1, 4)
                 level_boxes = self.apply_deltas(deltas, batch_anchors) / stride
+            else:
+                raise ValueError(f"unknown anchor_type {self.anchor_type}")
 
             level_boxes = level_boxes.reshape(batch_size, height, width, 4).permute(0, 3, 1, 2)
             offset = self.reg_offset_conv2(F.relu(self.reg_offset_conv1(feat)))

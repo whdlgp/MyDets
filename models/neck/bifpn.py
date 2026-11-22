@@ -113,8 +113,10 @@ class Node(nn.Module):
         elif self.weight_method == "attn":
             weights = torch.softmax(self.weights, 0)
             fused = sum(x * w for x, w in zip(inputs, weights))
-        else:
+        elif self.weight_method == "sum":
             fused = sum(inputs)
+        else:
+            raise ValueError(f"unknown weight_method {self.weight_method}")
 
         x = F.silu(fused)
         x = self.pointwise_conv(self.depthwise_conv(x))
