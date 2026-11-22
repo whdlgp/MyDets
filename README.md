@@ -75,7 +75,7 @@ Supported devices
 ## Usage
 
 Two ways to use it: the web UI or the command line.
-Both read the configs in `configs/` and the datasets in `data/`, and write to `runs/`, so a training started in one shows up in the other.
+Both share `configs/`, `data/` and `runs/`, so a training started in one shows up in the other.
 
 ### Web UI
 
@@ -102,12 +102,14 @@ uv run webui\app_secure.py
 
 | Page | What it does |
 | --- | --- |
-| Trainings | Every training in `runs/`: start, stop or resume it on a chosen device, watch the loss, mAP and console, see the best weights and the report, draw predictions, export and quantize ONNX |
-| Configs | Copy a config into `configs/user/`, edit it in a form or as text, then start its training |
-| Datasets | Check the datasets in `data/` with their structure, classes and labels drawn on random images, and download VOC or COCO |
+| Trainings | Start, stop and resume on a chosen device; loss, mAP and console; best weights and report; predictions; ONNX export and quantization |
+| Configs | Copy a config into `configs/user/`, edit it as a form or text, start its training |
+| Datasets | Structure, classes and labels drawn on random images; download VOC and COCO |
+| Schedules | Queue of trainings: run configs in order on chosen devices |
 
 - Trainings and downloads keep going when the web UI is closed
 - One training per device
+- A training in a schedule cannot be stopped alone; pause the schedule
 - A config is locked once its training starts; copy it to train with other settings
 - English and Korean, light and dark themes
 
@@ -127,6 +129,8 @@ uv run mydets.py train coco <config>
 
 - Downloads and converts the dataset on the first run
 - Trains, draws predictions on 16 random val images and writes a report
+- Runs in the foreground
+- Prints the result of every epoch in the terminal
 
 Example
 
@@ -191,8 +195,21 @@ uv run mydets.py train configs\my_model.yaml
 uv run mydets.py train configs\my_model.yaml --device cuda:1
 ```
 
+- Starts in the background and returns at once
+- Keeps going when the terminal is closed
 - Saves in `runs/<config name>/`
 - Running again resumes from `last.pt`, also on another device
+
+Check on it
+
+```
+uv run mydets.py runs status my_model
+uv run mydets.py runs log my_model
+```
+
+- `status`: state, epoch, best mAP50-95, elapsed time
+- `log`: the console, live; Ctrl+C closes only the viewer
+- More in [Monitor and manage trainings](#monitor-and-manage-trainings)
 
 ##### 4. Predict
 
@@ -224,6 +241,82 @@ uv run mydets.py report runs\my_model
 
 - Model, data, training settings, time and best results in one summary
 - Saves as `runs/<config name>/report.txt`
+
+#### Monitor and manage trainings
+
+Trainings started by `train <config>`, the web UI or a schedule run in the background.
+
+Commands start with `uv run mydets.py`
+
+| Command | What it does |
+| --- | --- |
+| `runs list` | All trainings with state, epoch, best mAP50-95 and device |
+| `runs status <name>` | State, epoch, best mAP50-95, elapsed time, device and model |
+| `runs log <name>` | The console, live until the training ends; Ctrl+C closes only the viewer |
+| `runs stop <name>` | Stops a training and its child processes |
+| `runs resume <name> --device cuda:1` | Starts again from `last.pt` |
+
+| State | Meaning |
+| --- | --- |
+| `training` | Running |
+| `done` | Finished |
+| `failed` | Ended without `stop`, such as an error; see `console.log` |
+| `stopped` | Stopped with `stop`; `last.pt` is kept |
+| `new` | Not started |
+
+- `<name>` is the folder name in `runs/`
+- The console is saved in `runs/<name>/console.log`
+- Loss and mAP of every epoch: `log.csv` and `curve.png`
+- One training per device
+- A training in a schedule cannot be stopped alone; pause the schedule
+
+#### Schedule trainings
+
+Trains the configs of a schedule file in order.
+Files are in `schedules/`.
+
+```yaml
+devices:
+- cuda:0
+- cuda:1
+paused: false
+trainings:
+- config: convnext_tiny_pan_yolox_voc
+  status: pending
+  attempts: 0
+- config: my_model
+  status: pending
+  attempts: 0
+```
+
+| Key | Content |
+| --- | --- |
+| `devices` | `cuda:<index>` or `cpu`, one training at a time on each |
+| `paused` | whether the schedule is paused |
+| `config` | config name, from `configs/user/` first, then `configs/` |
+| `status` | see Status below |
+| `attempts` | how many times it failed |
+
+| Command | What it does |
+| --- | --- |
+| `schedule list` | Schedule files with runner, paused state and finished trainings |
+| `schedule run <file>` | Starts in the background; use `resume` when paused |
+| `schedule status <file>` | Runner, devices, and status, attempts and epoch of every training |
+| `schedule pause <file>` | Stops the running trainings, keeps `last.pt`, starts nothing |
+| `schedule resume <file>` | Starts the paused trainings again, then the others |
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | Waiting |
+| `running` | Training |
+| `paused` | Stopped by `pause` |
+| `failed` | Ended with an error; retried until `attempts` is 3 |
+| `done` | Finished |
+
+Start order: `paused` → `failed` → `pending`
+
+- The runner ends when nothing is left to run
+- Runner files: `schedules/<name>.pid` and `schedules/<name>.log`
 
 ## ONNX export
 
@@ -317,8 +410,8 @@ runs/<config name>
 ├─ predict/           drawn predictions
 ├─ report.txt         summary of the run
 ├─ export/            ONNX files and their verify and inference images
-├─ console.log        output of a training started from the web UI
-└─ train.pid          process of a training started from the web UI
+├─ console.log        output of a training started in the background
+└─ train.pid          process of a training started in the background
 ```
 
 ## License
