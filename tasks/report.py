@@ -6,8 +6,8 @@ import csv
 import json
 import sys
 
-from datatools.loader import IMAGE_SUFFIXES
 from models.builder import build_model
+from shared.image_suffixes import IMAGE_SUFFIXES
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, TrainSettings, read_config, read_settings
 
@@ -20,7 +20,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run report.py <output_dir>",
+        "usage: report <output_dir>",
         "",
         "output_dir",
         "├─ config.yaml",
@@ -83,7 +83,7 @@ def describe_module(module_config: dict) -> str:
 def main():
     """Summarize a training in a report, from the files train.py saved.
 
-    Usage: uv run report.py <output_dir>
+    Usage: report <output_dir>
     Saved as <output_dir>/report.txt.
     """
     # read the arguments

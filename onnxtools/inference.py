@@ -5,7 +5,7 @@ import argparse
 import copy
 import sys
 
-# the scripts of onnx_tools find the modules of the project root like the scripts at the root do
+# the scripts of onnxtools find the modules of the project root like the scripts at the root do
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -17,10 +17,10 @@ from torch import Tensor, nn
 
 from datatools.transforms import Compose, create_transform
 from models.builder import build_model
-from predict import draw_detections, read_image
-from report import format_tree
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, TrainSettings, read_config, read_settings
+from tasks.predict import draw_detections, read_image
+from tasks.report import format_tree
 
 
 @dataclass
@@ -93,7 +93,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run onnx_tools\\inference.py <output_dir> <onnx file> <image>",
+        "usage: onnx inference <output_dir> <onnx file> <image>",
         "",
         "output_dir",
         "├─ export",
@@ -108,7 +108,7 @@ def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when they are wrong."""
     parser = argparse.ArgumentParser(description="Detect the objects of an image with an onnx export.")
     parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
-    parser.add_argument("onnx_path", type=Path, help="onnx file of onnx_tools\\export.py")
+    parser.add_argument("onnx_path", type=Path, help="onnx file of onnxtools\\export.py")
     parser.add_argument("image_path", type=Path, help="image to detect the objects of")
     args = parser.parse_args()
 
@@ -124,7 +124,7 @@ def parse_arguments() -> argparse.Namespace:
 def main():
     """Detect the objects of an image with an onnx export on onnxruntime, decoded by the head of the config.
 
-    Usage: uv run onnx_tools\\inference.py <output_dir> <onnx file> <image>
+    Usage: onnx inference <output_dir> <onnx file> <image>
     Saved in <output_dir>/export/ as <image name>_<onnx name>_inference.jpg.
     """
     args = parse_arguments()

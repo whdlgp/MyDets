@@ -399,7 +399,7 @@ def main():
 
     The outputs and copies of the config and the class names are saved in runs/<config name>/, and an existing last.pt there is resumed.
 
-    Usage: uv run train.py configs\\<config>.yaml [--device cuda:1]
+    Usage: train configs\\<config>.yaml [--device cuda:1]
     """
     # read the arguments
     parser = argparse.ArgumentParser(description="Train a detector from a config file.")

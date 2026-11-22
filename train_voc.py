@@ -25,13 +25,13 @@ def main():
     subprocess.run([sys.executable, "datatools/download_voc.py"], check=True)
 
     print("\nTraining")
-    subprocess.run([sys.executable, "train.py", str(config_path)], check=True)
+    subprocess.run([sys.executable, "-m", "tasks.train", str(config_path)], check=True)
 
     print("\nPredicting")
-    subprocess.run([sys.executable, "predict.py", str(output.path), str(dataset_dir / "val" / "images")], check=True)
+    subprocess.run([sys.executable, "-m", "tasks.predict", str(output.path), str(dataset_dir / "val" / "images")], check=True)
 
     print("\nReport")
-    subprocess.run([sys.executable, "report.py", str(output.path)], check=True)
+    subprocess.run([sys.executable, "-m", "tasks.report", str(output.path)], check=True)
 
 
 if __name__ == "__main__":

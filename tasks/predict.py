@@ -8,11 +8,11 @@ import numpy as np
 import torch
 from torch import nn
 
-from datatools.loader import IMAGE_SUFFIXES
 from datatools.transforms import Compose, create_transform
 from models.base import Detections
 from models.builder import build_model
 from shared.device import Device
+from shared.image_suffixes import IMAGE_SUFFIXES
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, read_config, read_settings
 
@@ -33,7 +33,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run predict.py <output_dir> <image or image_dir> [--weights ...] [--num-images N] [--seed S] [--device D]",
+        "usage: predict <output_dir> <image or image_dir> [--weights ...] [--num-images N] [--seed S] [--device D]",
         "",
         "output_dir",
         *[f"├─ {name}" for name in CONFIG["weights"]],
@@ -160,7 +160,7 @@ def read_image(path: Path) -> np.ndarray:
 def main():
     """Draw the detections of the best models of a training on one image, or on random images of a folder as a grid.
 
-    Usage: uv run predict.py <output_dir> <image or image_dir> [--weights best_map.pt] [--num-images 16] [--seed 0] [--device cuda:1]
+    Usage: predict <output_dir> <image or image_dir> [--weights best_map.pt] [--num-images 16] [--seed 0] [--device cuda:1]
     Saved in <output_dir>/predict/ with the weights name at the end.
     """
     # read the arguments

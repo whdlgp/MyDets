@@ -4,9 +4,9 @@ import time
 
 from nicegui import run, ui
 
-from predict import CONFIG as PREDICT_CONFIG
 from shared.output_directory import OutputDirectory
 from shared.settings import read_config
+from tasks.predict import CONFIG as PREDICT_CONFIG
 from webui.bridge.processes import export_onnx, quantize_onnx, run_onnx_tool
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import add_busy, show_image

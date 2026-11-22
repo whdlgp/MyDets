@@ -30,7 +30,7 @@ CONFIG = {
 def exit_with_usage() -> NoReturn:
     """Exit with the usage and the output directory structure."""
     lines = [
-        "usage: uv run datatools\\download_coco.py [out_dir]",
+        "usage: dataset download coco [out_dir]",
         "",
         f"out_dir (default {CONFIG['out_dir']})",
         "├─ names.txt",
@@ -186,7 +186,7 @@ def main():
     The archives come from a mirror on Hugging Face, or from the official site when the mirror fails, and are kept in out_dir/downloads.
     Interrupted downloads continue from where they stopped, and a finished dataset is not prepared again.
 
-    Usage: uv run datatools\\download_coco.py [out_dir]
+    Usage: dataset download coco [out_dir]
     """
     # read the arguments
     if len(sys.argv) > 2:

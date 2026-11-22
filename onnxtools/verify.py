@@ -6,7 +6,7 @@ import copy
 import math
 import sys
 
-# the scripts of onnx_tools find the modules of the project root like the scripts at the root do
+# the scripts of onnxtools find the modules of the project root like the scripts at the root do
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -18,12 +18,12 @@ from torch import Tensor
 
 from models.base import Detections
 from models.builder import build_model
-from onnx_tools.export import ExportModel
-from onnx_tools.inference import OnnxModel, load_onnx_model, prepare_input, run_onnx
-from predict import draw_detections, read_image
-from report import format_tree
+from onnxtools.export import ExportModel
+from onnxtools.inference import OnnxModel, load_onnx_model, prepare_input, run_onnx
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, read_config, read_settings
+from tasks.predict import draw_detections, read_image
+from tasks.report import format_tree
 
 CONFIG = {
     "absolute_tolerance": 1e-4,
@@ -149,7 +149,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run onnx_tools\\verify.py <output_dir> <onnx file> <image> [--visualize]",
+        "usage: onnx verify <output_dir> <onnx file> <image> [--visualize]",
         "",
         "output_dir",
         "├─ export",
@@ -165,7 +165,7 @@ def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when they are wrong."""
     parser = argparse.ArgumentParser(description="Compare an onnx export with its torch model on an image.")
     parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
-    parser.add_argument("onnx_path", type=Path, help="onnx file of onnx_tools\\export.py")
+    parser.add_argument("onnx_path", type=Path, help="onnx file of onnxtools\\export.py")
     parser.add_argument("image_path", type=Path, help="image to compare on")
     parser.add_argument("--visualize", action="store_true", help="show the drawn comparison in a window")
     args = parser.parse_args()
@@ -182,7 +182,7 @@ def parse_arguments() -> argparse.Namespace:
 def main():
     """Compare an onnx export with its torch model on an image, the raw outputs and the decoded boxes.
 
-    Usage: uv run onnx_tools\\verify.py <output_dir> <onnx file> <image> [--visualize]
+    Usage: onnx verify <output_dir> <onnx file> <image> [--visualize]
     Saved in <output_dir>/export/ as <image name>_<onnx name>_verify.jpg.
     """
     args = parse_arguments()

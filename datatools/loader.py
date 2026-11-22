@@ -6,7 +6,7 @@ import numpy as np
 from torch import distributed as dist
 from torch.utils.data import DataLoader, Dataset, DistributedSampler
 
-IMAGE_SUFFIXES = {".bmp", ".jpeg", ".jpg", ".png"}
+from shared.image_suffixes import IMAGE_SUFFIXES
 
 
 class DetectionDataset(Dataset):

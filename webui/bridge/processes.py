@@ -158,7 +158,7 @@ def start_train(config_path: Path, device: str) -> None:
 
     output = OutputDirectory.from_config(config_path)
     output.path.mkdir(parents=True, exist_ok=True)
-    start_process(["train.py", str(config_path), "--device", device], output.console, output.pid, {"device": device})
+    start_process(["-m", "tasks.train", str(config_path), "--device", device], output.console, output.pid, {"device": device})
 
 
 def stop_process(pid_path: Path) -> None:
@@ -218,7 +218,7 @@ def predict_images(output_dir: Path, input_path: Path, weights: list[str], num_i
     if device in list_busy_devices():
         raise ValueError(f"{device} is in use")
 
-    arguments = ["predict.py", str(output_dir), str(input_path), "--weights", *weights, "--num-images", str(num_images), "--seed", str(seed), "--device", device]
+    arguments = ["-m", "tasks.predict", str(output_dir), str(input_path), "--weights", *weights, "--num-images", str(num_images), "--seed", str(seed), "--device", device]
     completed = subprocess.run([sys.executable, *arguments], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     if completed.returncode != 0:
@@ -231,7 +231,7 @@ def predict_images(output_dir: Path, input_path: Path, weights: list[str], num_i
 
 def make_report(output_dir: Path) -> Path:
     """Run report.py and wait for it, returning report.txt."""
-    completed = subprocess.run([sys.executable, "report.py", str(output_dir)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    completed = subprocess.run([sys.executable, "-m", "tasks.report", str(output_dir)], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     if completed.returncode != 0:
         lines = (completed.stderr or completed.stdout).strip().splitlines()
@@ -256,7 +256,7 @@ def run_script(arguments: list[str]) -> tuple[bool, str]:
 
 
 def export_onnx(output_dir: Path, weights: str, image_size: tuple[int, int] | None, opset: int, simplify: bool) -> tuple[bool, str]:
-    """Run onnx_tools/export.py on one weights file and wait for it.
+    """Run onnxtools/export.py on one weights file and wait for it.
 
     Args:
         output_dir: output directory with the best weights.
@@ -269,12 +269,12 @@ def export_onnx(output_dir: Path, weights: str, image_size: tuple[int, int] | No
         Whether it exited without an error, and its output.
     """
     size = ["--image-size", *map(str, image_size)] if image_size else ["--dynamic"]
-    arguments = ["onnx_tools/export.py", str(output_dir), "--weights", weights, *size, "--opset", str(opset)]
+    arguments = ["-m", "onnxtools.export", str(output_dir), "--weights", weights, *size, "--opset", str(opset)]
     return run_script(arguments + (["--simplify"] if simplify else []))
 
 
 def quantize_onnx(output_dir: Path, onnx_path: Path, mode: str) -> tuple[bool, str]:
-    """Run onnx_tools/quantize.py on an exported file and wait for it.
+    """Run onnxtools/quantize.py on an exported file and wait for it.
 
     Args:
         output_dir: output directory of the training.
@@ -284,11 +284,11 @@ def quantize_onnx(output_dir: Path, onnx_path: Path, mode: str) -> tuple[bool, s
     Returns:
         Whether it exited without an error, and its output.
     """
-    return run_script(["onnx_tools/quantize.py", str(output_dir), str(onnx_path), "--mode", mode])
+    return run_script(["-m", "onnxtools.quantize", str(output_dir), str(onnx_path), "--mode", mode])
 
 
 def run_onnx_tool(tool: str, output_dir: Path, onnx_path: Path, image_path: Path) -> tuple[bool, str, Path]:
-    """Run onnx_tools/verify.py or onnx_tools/inference.py on an image and wait for it.
+    """Run onnxtools/verify.py or onnxtools/inference.py on an image and wait for it.
 
     Args:
         tool: verify or inference.
@@ -299,6 +299,6 @@ def run_onnx_tool(tool: str, output_dir: Path, onnx_path: Path, image_path: Path
     Returns:
         Whether it exited without an error, its output, and the image it saved.
     """
-    succeeded, output = run_script([f"onnx_tools/{tool}.py", str(output_dir), str(onnx_path), str(image_path)])
+    succeeded, output = run_script(["-m", f"onnxtools.{tool}", str(output_dir), str(onnx_path), str(image_path)])
     saved = OutputDirectory(output_dir).export / f"{image_path.stem}_{onnx_path.stem}_{tool}.jpg"
     return succeeded, output, saved

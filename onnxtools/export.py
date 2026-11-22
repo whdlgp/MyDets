@@ -5,7 +5,7 @@ import copy
 import json
 import sys
 
-# the scripts of onnx_tools find the modules of the project root like the scripts at the root do
+# the scripts of onnxtools find the modules of the project root like the scripts at the root do
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -17,9 +17,9 @@ from torch.onnx import symbolic_helper
 from torch.onnx._internal.torchscript_exporter.jit_utils import GraphContext
 
 from models.builder import build_model
-from report import format_tree
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, read_config, read_settings
+from tasks.report import format_tree
 
 CONFIG = {
     "weights": ["best_loss.pt", "best_map.pt"],
@@ -316,7 +316,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run onnx_tools\\export.py <output_dir> [--weights ...] [--image-size W H | --dynamic] [--opset N] [--simplify]",
+        "usage: onnx export <output_dir> [--weights ...] [--image-size W H | --dynamic] [--opset N] [--simplify]",
         "",
         "output_dir",
         *[f"├─ {name}" for name in CONFIG["weights"]],
@@ -354,7 +354,7 @@ def parse_arguments() -> argparse.Namespace:
 def main():
     """Export the best models of a training to onnx with the raw head outputs.
 
-    Usage: uv run onnx_tools\\export.py <output_dir> [--weights best_map.pt] [--image-size 640 480 | --dynamic] [--opset 19] [--simplify]
+    Usage: onnx export <output_dir> [--weights best_map.pt] [--image-size 640 480 | --dynamic] [--opset 19] [--simplify]
     Saved in <output_dir>/export/ as <weights name>_<width>x<height>.onnx, or <weights name>_dynamic.onnx.
     """
     args = parse_arguments()

@@ -5,7 +5,7 @@ import random
 import sys
 import time
 
-# the scripts of onnx_tools find the modules of the project root like the scripts at the root do
+# the scripts of onnxtools find the modules of the project root like the scripts at the root do
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -13,11 +13,11 @@ import onnx
 import onnxruntime.quantization as ortq
 from onnxruntime.transformers.float16 import convert_float_to_float16
 
-from onnx_tools.inference import load_onnx_model, prepare_input
-from predict import read_image
-from report import format_tree
+from onnxtools.inference import load_onnx_model, prepare_input
 from shared.output_directory import OutputDirectory
 from shared.settings import TrainSettings, read_config, read_settings
+from tasks.predict import read_image
+from tasks.report import format_tree
 
 CONFIG = {
     "mode": "int8_static",
@@ -82,7 +82,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run onnx_tools\\quantize.py <output_dir> <onnx_file> [--mode fp16 | int8_static | int8_dynamic]",
+        "usage: onnx quantize <output_dir> <onnx_file> [--mode fp16 | int8_static | int8_dynamic]",
         "",
         "output_dir",
         "├─ export",
@@ -101,7 +101,7 @@ def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when the files are missing."""
     parser = argparse.ArgumentParser(description="Convert an ONNX export to FP16 or INT8 for inference.")
     parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
-    parser.add_argument("onnx_path", type=Path, help="ONNX file of onnx_tools\\export.py")
+    parser.add_argument("onnx_path", type=Path, help="ONNX file of onnxtools\\export.py")
     parser.add_argument("--mode", choices=MODES, default=CONFIG["mode"], help="fp16, int8_static or int8_dynamic")
     parser.add_argument("--per-channel", action="store_true", default=CONFIG["per_channel"], help="quantize weights per channel")
     parser.add_argument("--reduce-range", action="store_true", default=CONFIG["reduce_range"], help="use the reduced quantization range")
@@ -142,7 +142,7 @@ def find_calibration_images(config: dict) -> list[Path]:
 def main():
     """Convert an onnx export to fp16 or int8 and save it in the export directory.
 
-    Usage: uv run onnx_tools\\quantize.py <output_dir> <onnx_file> [--mode fp16 | int8_static | int8_dynamic]
+    Usage: onnx quantize <output_dir> <onnx_file> [--mode fp16 | int8_static | int8_dynamic]
     Saved in <output_dir>/export/ as <onnx name>_<mode>.onnx.
     """
     args = parse_arguments()
