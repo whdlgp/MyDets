@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from nicegui import run, ui
 
-from tasks.dataset import DatasetInfo, list_downloads, read_dataset
+from datatools.manager import DatasetInfo, list_downloads, read_dataset
 from webui.bridge.processes import list_devices, read_console
 from webui.tabs.common.layout import add_frame
 from webui.tabs.common.texts import t

@@ -11,12 +11,12 @@ from torch import nn
 from datatools.transforms import Compose, create_transform
 from models.base import Detections
 from models.builder import build_model
+from runtools.devices import default_device
+from runtools.runs import list_busy_devices
 from shared.device import Device
 from shared.image_suffixes import IMAGE_SUFFIXES
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, read_config, read_settings
-from tasks.devices import default_device
-from tasks.runs import list_busy_devices
 
 CONFIG = {
     "weights": ["best_loss.pt", "best_map.pt"],

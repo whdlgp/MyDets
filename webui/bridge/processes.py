@@ -11,7 +11,7 @@ from shared.output_directory import OutputDirectory
 @cache
 def list_devices() -> list[tuple[str, str]]:
     """List the devices as (name, description), asked once in a short process so that the server never opens a gpu."""
-    completed = subprocess.run([sys.executable, "-m", "tasks.devices"], capture_output=True, text=True, check=True)
+    completed = subprocess.run([sys.executable, "-m", "runtools.devices"], capture_output=True, text=True, check=True)
     return [tuple(line.split("\t")) for line in completed.stdout.strip().splitlines()]
 
 

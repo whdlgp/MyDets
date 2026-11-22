@@ -116,14 +116,14 @@ uv run webui\app_secure.py
 #### Quick start
 
 ```
-uv run train_voc.py <config>
-uv run train_coco.py <config>
+uv run mydets.py train voc <config>
+uv run mydets.py train coco <config>
 ```
 
-| Script | Dataset | Config |
+| Command | Dataset | Config |
 | --- | --- | --- |
-| `train_voc.py` | PASCAL VOC 07+12 | `configs/*_voc.yaml` |
-| `train_coco.py` | COCO 2017 | `configs/*_coco.yaml` |
+| `train voc` | PASCAL VOC 07+12 | `configs/*_voc.yaml` |
+| `train coco` | COCO 2017 | `configs/*_coco.yaml` |
 
 - Downloads and converts the dataset on the first run
 - Trains, draws predictions on 16 random val images and writes a report
@@ -131,7 +131,7 @@ uv run train_coco.py <config>
 Example
 
 ```
-uv run train_voc.py configs\convnext_tiny_pan_yolox_voc.yaml
+uv run mydets.py train voc configs\convnext_tiny_pan_yolox_voc.yaml
 ```
 
 #### Train with your own data
@@ -187,8 +187,8 @@ train:
 ##### 3. Train
 
 ```
-uv run train.py configs\my_model.yaml
-uv run train.py configs\my_model.yaml --device cuda:1
+uv run mydets.py train configs\my_model.yaml
+uv run mydets.py train configs\my_model.yaml --device cuda:1
 ```
 
 - Saves in `runs/<config name>/`
@@ -197,8 +197,8 @@ uv run train.py configs\my_model.yaml --device cuda:1
 ##### 4. Predict
 
 ```
-uv run predict.py runs\my_model <image or folder>
-uv run predict.py runs\my_model <folder> --weights best_map.pt --num-images 9 --seed 1
+uv run mydets.py predict runs\my_model <image or folder>
+uv run mydets.py predict runs\my_model <folder> --weights best_map.pt --num-images 9 --seed 1
 ```
 
 | Input | Output |
@@ -219,7 +219,7 @@ uv run predict.py runs\my_model <folder> --weights best_map.pt --num-images 9 --
 ##### 5. Report
 
 ```
-uv run report.py runs\my_model
+uv run mydets.py report runs\my_model
 ```
 
 - Model, data, training settings, time and best results in one summary
@@ -230,9 +230,9 @@ uv run report.py runs\my_model
 Exports a trained model to ONNX, and checks it against torch.
 
 ```
-uv run onnx_tools\export.py runs\my_model
-uv run onnx_tools\verify.py runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
-uv run onnx_tools\inference.py runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
+uv run mydets.py onnx export runs\my_model
+uv run mydets.py onnx verify runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
+uv run mydets.py onnx inference runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
 ```
 
 | Script | What it does |
@@ -269,9 +269,9 @@ Tested exports
 Quantizes exported ONNX models to FP16 or INT8.
 
 ```powershell
-uv run onnx_tools\quantize.py runs\my_model runs\my_model\export\best_map_416x416.onnx --mode fp16
-uv run onnx_tools\quantize.py runs\my_model runs\my_model\export\best_map_416x416.onnx --mode int8_static
-uv run onnx_tools\quantize.py runs\my_model runs\my_model\export\best_map_416x416.onnx --mode int8_dynamic
+uv run mydets.py onnx quantize runs\my_model runs\my_model\export\best_map_416x416.onnx --mode fp16
+uv run mydets.py onnx quantize runs\my_model runs\my_model\export\best_map_416x416.onnx --mode int8_static
+uv run mydets.py onnx quantize runs\my_model runs\my_model\export\best_map_416x416.onnx --mode int8_dynamic
 ```
 
 | Mode | Method | Output |

@@ -2,7 +2,7 @@ import base64
 
 from nicegui import run, ui
 
-from tasks.dataset import DatasetInfo
+from datatools.manager import DatasetInfo
 from webui.bridge.datasets import draw_sample
 from webui.tabs.common.texts import t
 

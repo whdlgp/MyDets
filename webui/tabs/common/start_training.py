@@ -1,7 +1,7 @@
 from nicegui import ui
 
+from runtools.runs import list_busy_devices, start_train
 from shared.settings import read_config
-from tasks.runs import list_busy_devices, start_train
 from webui.bridge.configs import ConfigEntry, find_config, is_trained, list_configs, summarize_model
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import add_pill

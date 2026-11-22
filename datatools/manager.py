@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import argparse
 
+from runtools.processes import check_name, find_process, read_pid, start_process, stop_process
 from shared.image_suffixes import IMAGE_SUFFIXES
-from tasks.processes import check_name, find_process, read_pid, start_process, stop_process
 
 DATA_DIR = Path("data")
 SCRIPT_DIR = Path("datatools")

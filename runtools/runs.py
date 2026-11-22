@@ -5,9 +5,9 @@ import argparse
 import csv
 import re
 
+from runtools.processes import check_name, find_process, read_pid, start_process, stop_process
 from shared.output_directory import OutputDirectory
 from shared.settings import read_config
-from tasks.processes import check_name, find_process, read_pid, start_process, stop_process
 
 RUNS_DIR = Path("runs")
 CONFIG_DIRS = [Path("configs/user"), Path("configs")]
@@ -164,7 +164,7 @@ def choose_device(device: str | None) -> str:
         return device
 
     # the default device needs torch, which the other commands do not load
-    from tasks.devices import default_device
+    from runtools.devices import default_device
 
     return default_device()
 

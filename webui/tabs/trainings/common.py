@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from tasks.runs import TrainStatus, list_busy_devices, start_train, stop_train
+from runtools.runs import TrainStatus, list_busy_devices, start_train, stop_train
 from webui.bridge.configs import find_config
 from webui.tabs.common.texts import t
 

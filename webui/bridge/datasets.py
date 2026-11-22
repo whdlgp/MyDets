@@ -3,8 +3,8 @@ import random
 
 import cv2
 
+from datatools.manager import DatasetInfo
 from shared.image_suffixes import IMAGE_SUFFIXES
-from tasks.dataset import DatasetInfo
 
 SAMPLE_SIDE = 640
 

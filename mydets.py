@@ -4,18 +4,18 @@ import sys
 
 CONFIG = {
     "commands": {
-        "train": "tasks.runs:train",
-        "train voc": "tasks.workflow:voc",
-        "train coco": "tasks.workflow:coco",
-        "runs": "tasks.runs:runs",
-        "dataset": "tasks.dataset:dataset",
+        "train": "runtools.runs:train",
+        "train voc": "tasks.train_benchmark:main",
+        "train coco": "tasks.train_benchmark:main",
+        "runs": "runtools.runs:runs",
+        "dataset": "datatools.manager:dataset",
         "predict": "tasks.predict:main",
         "report": "tasks.report:main",
         "onnx export": "onnxtools.export:main",
         "onnx quantize": "onnxtools.quantize:main",
         "onnx verify": "onnxtools.verify:main",
         "onnx inference": "onnxtools.inference:main",
-        "devices list": "tasks.devices:main"
+        "devices list": "runtools.devices:main"
     }
 }
 
