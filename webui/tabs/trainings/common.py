@@ -57,7 +57,12 @@ def add_train_actions(status: TrainStatus, devices: list[tuple[str, str]], on_do
     """Add the stop button of a running training or the resume menu of a stopped or failed one."""
     if status.state == "training":
         def stop() -> None:
-            stop_train(status.name)
+            try:
+                stop_train(status.name)
+            except ValueError as error:
+                ui.notify(str(error), type="warning")
+                return
+
             ui.notify(t("notify.stopped", name=status.name))
             on_done()
 

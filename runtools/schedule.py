@@ -22,29 +22,24 @@ CONFIG = {
 
 @dataclass
 class ScheduleSummary:
-    """Name, runner and progress of a schedule file, or the error that makes it unreadable."""
+    """Name, state and progress of a schedule file, or the error that makes it unreadable."""
     name: str
+    state: str
     runner: bool
     paused: bool
+    devices: list[str]
     total: int
     done: int
     error: str | None
 
 
-def load_schedule(path: Path) -> dict:
-    """Read a schedule file, refusing missing, unknown and invalid values.
+def check_schedule(schedule: object, path: Path) -> None:
+    """Refuse a schedule with missing, unknown or invalid values.
 
     Args:
-        path: schedule file, with devices, paused and trainings. Each training has config, status and attempts.
-
-    Returns:
-        The schedule as read.
+        schedule: schedule with devices, paused and trainings. Each training has config, status and attempts.
+        path: schedule file, named in the error messages.
     """
-    if not Path(path).exists():
-        raise ValueError(f"no schedule file {path}")
-
-    schedule = YAML(typ="safe").load(Path(path).read_text())
-
     if not isinstance(schedule, dict) or set(schedule) != {"devices", "paused", "trainings"}:
         raise ValueError(f"{path} must have devices, paused and trainings, and nothing else")
 
@@ -79,16 +74,32 @@ def load_schedule(path: Path) -> dict:
     if len(set(names)) != len(names):
         raise ValueError(f"{path} has a config more than once")
 
+
+def load_schedule(path: Path) -> dict:
+    """Read a schedule file, refusing missing, unknown and invalid values.
+
+    Args:
+        path: schedule file.
+
+    Returns:
+        The schedule as read.
+    """
+    if not Path(path).exists():
+        raise ValueError(f"no schedule file {path}")
+
+    schedule = YAML(typ="safe").load(Path(path).read_text())
+    check_schedule(schedule, path)
     return schedule
 
 
 def save_schedule(path: Path, schedule: dict) -> None:
-    """Write a schedule file.
+    """Write a schedule file, refusing a schedule with invalid values.
 
     Args:
         path: schedule file.
         schedule: schedule to write, in the form load_schedule returns.
     """
+    check_schedule(schedule, path)
     yaml = YAML()
     yaml.default_flow_style = False
 
@@ -223,6 +234,79 @@ def resume_schedule(path: Path) -> None:
     start_runner(path)
 
 
+def get_state(schedule: dict, runner: bool) -> str:
+    """Return the state of a schedule.
+
+    Args:
+        schedule: schedule as load_schedule returns.
+        runner: whether its runner is running.
+
+    Returns:
+        paused, running when its runner runs, idle when something is left to run but no runner runs, otherwise done.
+    """
+    if schedule["paused"]:
+        return "paused"
+
+    if runner:
+        return "running"
+
+    return "idle" if any(t["status"] in ("running", "paused", "pending") or (t["status"] == "failed" and t["attempts"] < CONFIG["max_attempts"]) for t in schedule["trainings"]) else "done"
+
+
+def create_schedule(name: str, devices: list[str]) -> Path:
+    """Create an empty schedule file in schedules/.
+
+    Args:
+        name: file name without the extension, with letters, digits, underscores and hyphens.
+        devices: cuda:<index> or cpu, the devices that the schedule runs trainings on.
+
+    Returns:
+        Path of the new file.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError(f"invalid name {name}, expected letters, digits, underscores and hyphens")
+
+    path = SCHEDULE_DIR / f"{name}.yaml"
+
+    if path.exists():
+        raise ValueError(f"{path} already exists")
+
+    SCHEDULE_DIR.mkdir(exist_ok=True)
+    save_schedule(path, {"devices": devices, "paused": False, "trainings": []})
+    return path
+
+
+def update_schedule(path: Path, devices: list[str], configs: list[str], reset: list[str]) -> None:
+    """Change the devices and the list of trainings of a schedule, keeping the state of the trainings that stay.
+
+    Args:
+        path: schedule file.
+        devices: cuda:<index> or cpu, the devices of the schedule.
+        configs: config names in the new order. A new one starts as pending, and a running or done one cannot be left out.
+        reset: failed configs to make pending again with no attempts.
+    """
+    schedule = load_schedule(path)
+    current = {t["config"]: t for t in schedule["trainings"]}
+    locked = [name for name, t in current.items() if t["status"] in ("running", "done") and name not in configs]
+
+    if locked:
+        raise ValueError(f"cannot remove {', '.join(locked)}, which is running or done")
+
+    trainings = []
+
+    for name in configs:
+        training = current.get(name, {"config": name, "status": "pending", "attempts": 0})
+
+        if name in reset and training["status"] == "failed":
+            training = {"config": name, "status": "pending", "attempts": 0}
+
+        trainings.append(training)
+
+    schedule["devices"] = devices
+    schedule["trainings"] = trainings
+    save_schedule(path, schedule)
+
+
 def list_schedules() -> list[ScheduleSummary]:
     """Read every schedule file in schedules/, keeping the ones that cannot be read with their error."""
     summaries = []
@@ -233,11 +317,11 @@ def list_schedules() -> list[ScheduleSummary]:
         try:
             data = load_schedule(path)
         except ValueError as error:
-            summaries.append(ScheduleSummary(path.stem, runner, False, 0, 0, str(error)))
+            summaries.append(ScheduleSummary(path.stem, "error", runner, False, [], 0, 0, str(error)))
             continue
 
         done = sum(t["status"] == "done" for t in data["trainings"])
-        summaries.append(ScheduleSummary(path.stem, runner, data["paused"], len(data["trainings"]), done, None))
+        summaries.append(ScheduleSummary(path.stem, get_state(data, runner), runner, data["paused"], data["devices"], len(data["trainings"]), done, None))
 
     return summaries
 

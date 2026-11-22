@@ -18,6 +18,8 @@ import webui.tabs.configs.page
 import webui.tabs.configs.subpage.page
 import webui.tabs.datasets.page
 import webui.tabs.datasets.subpage.page
+import webui.tabs.schedules.page
+import webui.tabs.schedules.subpage.page
 
 CONFIG = {
     "port": 8080,

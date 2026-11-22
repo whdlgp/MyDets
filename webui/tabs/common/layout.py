@@ -8,7 +8,7 @@ from webui.tabs.common.texts import TEXTS, get_language, t
 from webui.tabs.common.widgets import Watcher
 
 
-NAV = [("/", "nav.trainings", "model_training"), ("/configs", "nav.configs", "tune"), ("/datasets", "nav.datasets", "photo_library")]
+NAV = [("/", "nav.trainings", "model_training"), ("/configs", "nav.configs", "tune"), ("/datasets", "nav.datasets", "photo_library"), ("/schedules", "nav.schedules", "schedule")]
 STYLE = """
 <style>
 body{background:var(--bg);color:var(--text);font-family:Inter,'Noto Sans KR','Malgun Gothic',system-ui,sans-serif}

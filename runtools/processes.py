@@ -34,10 +34,13 @@ def find_process(pid_path: Path) -> psutil.Process | None:
     if info is None or not psutil.pid_exists(info["pid"]):
         return None
 
-    process = psutil.Process(info["pid"])
+    try:
+        process = psutil.Process(info["pid"])
 
-    # another process may have taken the id after the process ended, and on linux an ended child stays as a zombie until its parent exits
-    if abs(process.create_time() - info["create_time"]) >= 1 or process.status() == psutil.STATUS_ZOMBIE:
+        # another process may have taken the id after the process ended, and on linux an ended child stays as a zombie until its parent exits
+        if abs(process.create_time() - info["create_time"]) >= 1 or process.status() == psutil.STATUS_ZOMBIE:
+            return None
+    except psutil.NoSuchProcess:
         return None
 
     return process
