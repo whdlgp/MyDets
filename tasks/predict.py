@@ -15,6 +15,8 @@ from shared.device import Device
 from shared.image_suffixes import IMAGE_SUFFIXES
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, read_config, read_settings
+from tasks.devices import default_device
+from tasks.runs import list_busy_devices
 
 CONFIG = {
     "weights": ["best_loss.pt", "best_map.pt"],
@@ -192,7 +194,13 @@ def main():
     common = read_settings(CommonSettings, config, "common")
     settings = read_settings(PredictSettings, config, "predict")
     transform = create_transform(settings.transforms, common.image_size, common.mean, common.std)
-    device = Device(args.device).torch_device
+    device_name = args.device or default_device()
+    busy = list_busy_devices()
+
+    if device_name in busy:
+        raise SystemExit(f"{device_name} is in use by {busy[device_name]}")
+
+    device = Device(device_name).torch_device
 
     # read the images
     if input_path.is_file():

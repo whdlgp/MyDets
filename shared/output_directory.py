@@ -1,9 +1,6 @@
 from pathlib import Path
 from typing import Self
 
-import torch
-from torch import Tensor
-
 
 class OutputDirectory:
     """Files that training, prediction, the report and the onnx tools save in the output directory of a config."""
@@ -42,11 +39,15 @@ class OutputDirectory:
             value: tensor, or dicts, lists and tuples of tensors and other values.
             path: file to save.
         """
+        import torch
+
         torch.save(OutputDirectory.move_to_cpu(value), path)
 
     @staticmethod
     def move_to_cpu(value: object) -> object:
         """Move every tensor in nested dicts, lists and tuples to the cpu."""
+        from torch import Tensor
+
         if isinstance(value, Tensor):
             return value.cpu()
 
@@ -69,4 +70,6 @@ class OutputDirectory:
         Returns:
             Loaded value, with the tensors on the cpu.
         """
+        import torch
+
         return torch.load(path, map_location="cpu", weights_only=weights_only)
