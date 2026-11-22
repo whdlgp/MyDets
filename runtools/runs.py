@@ -2,8 +2,11 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 import argparse
+import codecs
 import csv
 import re
+import sys
+import time
 
 from runtools.processes import check_name, find_process, read_pid, start_process, stop_process
 from shared.output_directory import OutputDirectory
@@ -184,16 +187,58 @@ def train():
     print(f"Started: {output.path} on {device}, pid {read_pid(output.pid)['pid']}")
 
 
-def runs():
-    """List the trainings in runs/, show the status of one, stop one or resume one.
+def follow_log(name: str) -> None:
+    """Print the recent output of a training and follow it until the training ends, or until interrupted.
 
-    Usage: runs list | status <name> | stop <name> | resume <name> [--device cuda:1]
+    Args:
+        name: training name, the folder name in runs/.
+    """
+    output = OutputDirectory(RUNS_DIR / check_name(name))
+
+    if not output.path.is_dir():
+        raise ValueError(f"no training {name} in {RUNS_DIR}")
+
+    info = read_pid(output.pid) if find_process(output.pid) else None
+    print(f"{name}: running on {info['device']}, pid {info['pid']}. Ctrl+C closes only this viewer.\n" if info else f"{name}: not running\n")
+    position = max(output.console.stat().st_size - 4000, 0) if output.console.exists() else 0
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+
+    try:
+        while True:
+            # the process is checked before the file is read, so that its last output is not missed
+            running = find_process(output.pid) is not None
+
+            if output.console.exists():
+                with output.console.open("rb") as f:
+                    f.seek(position)
+                    data = f.read()
+
+                position += len(data)
+                sys.stdout.write(decoder.decode(data))
+                sys.stdout.flush()
+
+            if not running:
+                break
+
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        return
+
+    print("\nFinished.")
+
+
+def runs():
+    """List the trainings in runs/, show the status of one, follow the output of one, stop one or resume one.
+
+    Usage: runs list | status <name> | log <name> | stop <name> | resume <name> [--device cuda:1]
     """
     parser = argparse.ArgumentParser(description="Manage the trainings in runs/.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list the trainings with their state")
     status_parser = commands.add_parser("status", help="show the state and the progress of a training")
     status_parser.add_argument("name", help="training name, the folder name in runs/")
+    log_parser = commands.add_parser("log", help="show the output of a training as it grows, until it ends")
+    log_parser.add_argument("name", help="training name, the folder name in runs/")
     stop_parser = commands.add_parser("stop", help="stop a training and its child processes")
     stop_parser.add_argument("name", help="training name, the folder name in runs/")
     resume_parser = commands.add_parser("resume", help="start a stopped training again, from last.pt when there is one")
@@ -218,6 +263,9 @@ def runs():
         s = read_status(path)
         best = f"{s.best_map:.3f}" if s.best_map is not None else "-"
         print(f"{s.name}\n├─ state    {s.state}\n├─ epoch    {s.epoch}/{s.epochs}\n├─ mAP50-95 {best}\n├─ elapsed  {timedelta(seconds=int(s.elapsed))}\n├─ device   {s.device or '-'}\n└─ model    {s.model or '-'}")
+
+    elif args.command == "log":
+        follow_log(args.name)
 
     elif args.command == "stop":
         print(f"Stopped: {args.name}" if stop_train(args.name) else f"Not running: {args.name}")

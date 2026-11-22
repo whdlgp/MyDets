@@ -54,7 +54,7 @@ def start_process(arguments: list[str], console: Path, pid_path: Path, extra: di
     """
     # the child writes at once, in utf-8 on windows, and the progress bars less often
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "TQDM_MININTERVAL": "5"}
-    detach = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
+    detach = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
 
     # the child keeps its own handle of the console file
     with console.open("a", encoding="utf-8") as stdout:
