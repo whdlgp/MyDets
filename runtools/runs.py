@@ -101,12 +101,13 @@ def find_config(name: str) -> Path | None:
     return next((path for folder in CONFIG_DIRS if (path := folder / f"{name}.yaml").exists()), None)
 
 
-def start_train(config_path: Path, device: str) -> None:
+def start_train(config_path: Path, device: str, schedule: str | None = None) -> None:
     """Start train on a config, detached from the caller so that it keeps going when the caller stops.
 
     Args:
         config_path: config to train, whose last.pt is resumed if there is one.
         device: cuda:<index> or cpu, refused when a running training uses it.
+        schedule: name of the schedule that starts this training, which then cannot be stopped alone.
     """
     if not Path(config_path).exists():
         raise ValueError(f"no config {config_path}")
@@ -124,7 +125,7 @@ def start_train(config_path: Path, device: str) -> None:
         raise ValueError(f"{device} is in use by {busy[device]}")
 
     output.path.mkdir(parents=True, exist_ok=True)
-    start_process(["-m", "tasks.train", str(config_path), "--device", device], output.console, output.pid, {"device": device})
+    start_process(["-m", "tasks.train", str(config_path), "--device", device], output.console, output.pid, {"device": device, **({"schedule": schedule} if schedule else {})})
 
 
 def resume_train(name: str, device: str) -> None:
@@ -153,6 +154,12 @@ def stop_train(name: str) -> bool:
     """
     pid_path = OutputDirectory(RUNS_DIR / check_name(name)).pid
     running = find_process(pid_path) is not None
+
+    schedule = read_pid(pid_path).get("schedule") if running else None
+
+    if schedule:
+        raise ValueError(f"{name} belongs to schedule {schedule}, pause the schedule instead")
+
     stop_process(pid_path)
     return running
 

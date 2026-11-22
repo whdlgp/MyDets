@@ -8,6 +8,7 @@ CONFIG = {
         "train voc": "tasks.train_benchmark:main",
         "train coco": "tasks.train_benchmark:main",
         "runs": "runtools.runs:runs",
+        "schedule": "runtools.schedule:schedule",
         "dataset": "datatools.manager:dataset",
         "predict": "tasks.predict:main",
         "report": "tasks.report:main",
@@ -34,7 +35,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
 
 
 def main():
-    """Run a command of the project: train, runs, dataset, predict, report, onnx or devices.
+    """Run a command of the project: train, runs, schedule, dataset, predict, report, onnx or devices.
 
     Usage: mydets <command> [arguments]
     """
