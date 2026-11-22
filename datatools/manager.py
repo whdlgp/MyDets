@@ -164,5 +164,8 @@ def dataset():
         path = args.output_dir or DATA_DIR / args.name
         print(f"Started: {path}, pid {read_pid(path / 'download.pid')['pid']}")
 
-    else:
+    elif args.command == "stop":
         print(f"Stopped: {args.name}" if stop_download(args.name, args.output_dir) else f"Not running: {args.name}")
+
+    else:
+        raise ValueError(f"unknown command {args.command}")

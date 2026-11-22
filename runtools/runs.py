@@ -277,7 +277,10 @@ def runs():
     elif args.command == "stop":
         print(f"Stopped: {args.name}" if stop_train(args.name) else f"Not running: {args.name}")
 
-    else:
+    elif args.command == "resume":
         device = choose_device(args.device)
         resume_train(args.name, device)
         print(f"Started: {RUNS_DIR / args.name} on {device}, pid {read_pid(OutputDirectory(RUNS_DIR / args.name).pid)['pid']}")
+
+    else:
+        raise ValueError(f"unknown command {args.command}")

@@ -207,6 +207,22 @@ def pause_schedule(path: Path) -> None:
         print(f"{training['config']}: paused")
 
 
+def resume_schedule(path: Path) -> None:
+    """Resume a paused schedule: start its runner again, which starts the paused trainings first.
+
+    Args:
+        path: schedule file.
+    """
+    schedule = load_schedule(path)
+
+    if not schedule["paused"]:
+        raise ValueError(f"{path} is not paused")
+
+    schedule["paused"] = False
+    save_schedule(path, schedule)
+    start_runner(path)
+
+
 def list_schedules() -> list[ScheduleSummary]:
     """Read every schedule file in schedules/, keeping the ones that cannot be read with their error."""
     summaries = []
@@ -276,16 +292,12 @@ def schedule():
         pause_schedule(args.file)
         print(f"Paused: {args.file}")
 
-    else:
-        data = load_schedule(args.file)
-
-        if not data["paused"]:
-            raise ValueError(f"{args.file} is not paused")
-
-        data["paused"] = False
-        save_schedule(args.file, data)
-        start_runner(args.file)
+    elif args.command == "resume":
+        resume_schedule(args.file)
         print(f"Resumed: {args.file}")
+
+    else:
+        raise ValueError(f"unknown command {args.command}")
 
 
 def main():

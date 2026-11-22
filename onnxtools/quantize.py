@@ -159,7 +159,7 @@ def main():
         onnx.save(model, output_path)
     elif args.mode == "int8_dynamic":
         ortq.quantize_dynamic(args.onnx_path, output_path, per_channel=args.per_channel, reduce_range=args.reduce_range, weight_type=ortq.QuantType.QInt8)
-    else:
+    elif args.mode == "int8_static":
         config = read_config(output.config)
         paths = find_calibration_images(config)
         reader = CalibrationImages(paths, config, load_onnx_model(args.onnx_path).image_size)
@@ -167,6 +167,8 @@ def main():
             args.onnx_path, output_path, reader, quant_format=ortq.QuantFormat.QDQ, activation_type=ortq.QuantType.QUInt8, weight_type=ortq.QuantType.QInt8,
             calibrate_method=CALIBRATION_METHODS[args.calibration_method], per_channel=args.per_channel, reduce_range=args.reduce_range, calibration_providers=["CPUExecutionProvider"]
         )
+    else:
+        raise ValueError(f"unknown mode {args.mode}")
 
     elapsed = time.perf_counter() - start
 
