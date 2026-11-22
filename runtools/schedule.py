@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 import argparse
 import copy
@@ -11,11 +12,23 @@ from runtools.processes import check_name, find_process, read_pid, start_process
 from runtools.runs import RUNS_DIR, find_config, list_busy_devices, read_status, start_train
 from shared.output_directory import OutputDirectory
 
+SCHEDULE_DIR = Path("schedules")
 CONFIG = {
     "states": ["pending", "running", "paused", "done", "failed"],
     "max_attempts": 3,
     "interval": 5
 }
+
+
+@dataclass
+class ScheduleSummary:
+    """Name, runner and progress of a schedule file, or the error that makes it unreadable."""
+    name: str
+    runner: bool
+    paused: bool
+    total: int
+    done: int
+    error: str | None
 
 
 def load_schedule(path: Path) -> dict:
@@ -194,20 +207,46 @@ def pause_schedule(path: Path) -> None:
         print(f"{training['config']}: paused")
 
 
-def schedule():
-    """Run a schedule in the background, show its state, pause it or resume it.
+def list_schedules() -> list[ScheduleSummary]:
+    """Read every schedule file in schedules/, keeping the ones that cannot be read with their error."""
+    summaries = []
 
-    Usage: schedule run | status | pause | resume <schedule file>
+    for path in sorted(SCHEDULE_DIR.glob("*.yaml")) if SCHEDULE_DIR.is_dir() else []:
+        runner = find_process(path.with_suffix(".pid")) is not None
+
+        try:
+            data = load_schedule(path)
+        except ValueError as error:
+            summaries.append(ScheduleSummary(path.stem, runner, False, 0, 0, str(error)))
+            continue
+
+        done = sum(t["status"] == "done" for t in data["trainings"])
+        summaries.append(ScheduleSummary(path.stem, runner, data["paused"], len(data["trainings"]), done, None))
+
+    return summaries
+
+
+def schedule():
+    """List the schedules, run one in the background, show its state, pause it or resume it.
+
+    Usage: schedule list | run | status | pause | resume <schedule file>
     """
     parser = argparse.ArgumentParser(description="Run trainings one after another on the devices of a schedule file.")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list", help=f"list the schedule files in {SCHEDULE_DIR}")
 
     for command, help_text in [("run", "start the schedule in the background"), ("status", "show the state of the schedule"), ("pause", "stop the running trainings and start nothing"), ("resume", "start the paused trainings again, then the others")]:
         commands.add_parser(command, help=help_text).add_argument("file", type=Path, help="schedule file")
 
     args = parser.parse_args()
 
-    if args.command == "run":
+    if args.command == "list":
+        print(f"{'name':24s} {'runner':11s} {'paused':6s} {'done':>7s}")
+
+        for s in list_schedules():
+            print(f"{s.name:24s} {'running' if s.runner else 'not running':11s} {str(s.paused).lower():6s} {f'{s.done}/{s.total}':>7s}" + (f"  error: {s.error}" if s.error else ""))
+
+    elif args.command == "run":
         if load_schedule(args.file)["paused"]:
             raise ValueError(f"{args.file} is paused, resume it instead")
 
