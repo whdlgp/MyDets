@@ -4,8 +4,8 @@ from pathlib import Path
 from nicegui import run, ui
 
 from shared.settings import read_config
+from tasks.dataset import DatasetInfo, list_datasets, list_downloads
 from webui.bridge.configs import list_configs
-from webui.bridge.datasets import DatasetInfo, list_datasets, list_downloads
 from webui.bridge.processes import list_devices
 from webui.tabs.common.layout import add_frame, add_page_title
 from webui.tabs.common.texts import t

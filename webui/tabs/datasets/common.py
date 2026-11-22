@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from nicegui import ui
 
-from webui.bridge.datasets import DatasetInfo, start_download, stop_download
+from tasks.dataset import DatasetInfo, start_download, stop_download
 from webui.tabs.common.texts import t
 
 

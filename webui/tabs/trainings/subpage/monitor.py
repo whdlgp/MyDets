@@ -1,7 +1,8 @@
 from nicegui import ui
 
 from shared.output_directory import OutputDirectory
-from webui.bridge.processes import TrainStatus, parse_step, read_console, read_log, read_status
+from tasks.runs import TrainStatus, read_log, read_status
+from webui.bridge.processes import parse_step, read_console
 from webui.tabs.common.layout import find_accent
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import CONFIG, Watcher

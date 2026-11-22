@@ -1,106 +1,12 @@
-from dataclasses import dataclass
 from pathlib import Path
 import random
 
 import cv2
 
-from datatools.loader import IMAGE_SUFFIXES
-from webui.bridge.processes import find_process, start_process, stop_process
+from shared.image_suffixes import IMAGE_SUFFIXES
+from tasks.dataset import DatasetInfo
 
-DATA_DIR = Path("data")
-SCRIPT_DIR = Path("datatools")
-SPLITS = ["train", "val"]
 SAMPLE_SIDE = 640
-
-
-@dataclass
-class SplitInfo:
-    """Files of one split of a dataset directory."""
-    name: str
-    images: int
-    labels: int
-    ignores: int
-    unlabeled: int
-
-
-@dataclass
-class DatasetInfo:
-    """A dataset directory, its download script and what it holds."""
-    name: str
-    path: Path
-    classes: list[str] | None
-    splits: list[SplitInfo]
-    script: Path | None
-    state: str
-
-
-def list_scripts() -> dict[str, Path]:
-    """Return the download scripts in datatools/ by dataset name, such as voc for download_voc.py."""
-    return {path.stem.removeprefix("download_"): path for path in sorted(SCRIPT_DIR.glob("download_*.py"))}
-
-
-def list_stems(folder: Path, suffixes: set[str]) -> set[str]:
-    """Return the file names without suffix of a folder, only the given suffixes, empty when the folder is missing."""
-    if not folder.is_dir():
-        return set()
-
-    return {path.stem for path in folder.iterdir() if path.suffix.lower() in suffixes}
-
-
-def read_dataset(name: str) -> DatasetInfo:
-    """Read the classes and the file counts of a dataset directory in data/.
-
-    Args:
-        name: folder name in data/.
-
-    Returns:
-        Info, with the state downloading, ready, incomplete or missing.
-    """
-    path = DATA_DIR / name
-    names_path = path / "names.txt"
-    classes = names_path.read_text(encoding="utf-8").splitlines() if names_path.exists() else None
-    splits = []
-
-    for split in SPLITS:
-        images = list_stems(path / split / "images", IMAGE_SUFFIXES)
-        labels = list_stems(path / split / "labels", {".txt"})
-        ignores = list_stems(path / split / "ignores", {".txt"})
-        splits.append(SplitInfo(split, len(images), len(labels), len(ignores), len(images - labels)))
-
-    if find_process(path / "download.pid"):
-        state = "downloading"
-    elif classes and all(s.images and s.unlabeled == 0 for s in splits):
-        state = "ready"
-    elif path.is_dir():
-        state = "incomplete"
-    else:
-        state = "missing"
-
-    return DatasetInfo(name, path, classes, splits, list_scripts().get(name), state)
-
-
-def list_datasets() -> list[DatasetInfo]:
-    """Read every folder in data/ and every dataset that a download script can make."""
-    folders = {path.name for path in DATA_DIR.iterdir() if path.is_dir()} if DATA_DIR.is_dir() else set()
-    return [read_dataset(name) for name in sorted(folders | set(list_scripts()))]
-
-
-def list_downloads() -> set[str]:
-    """Return the names of the datasets whose download is running, without counting their files."""
-    folders = sorted(path for path in DATA_DIR.iterdir() if path.is_dir()) if DATA_DIR.is_dir() else []
-    return {path.name for path in folders if find_process(path / "download.pid")}
-
-
-def start_download(name: str) -> None:
-    """Start the download script of a dataset detached from the server, writing into data/<name>/."""
-    path = DATA_DIR / name
-    path.mkdir(parents=True, exist_ok=True)
-    start_process([str(list_scripts()[name]), str(path)], path / "download.log", path / "download.pid", {})
-
-
-def stop_download(name: str) -> None:
-    """Stop the download of a dataset, which continues from where it stopped when started again."""
-    stop_process(DATA_DIR / name / "download.pid")
 
 
 def read_boxes(path: Path) -> list[tuple[int, float, float, float, float]]:

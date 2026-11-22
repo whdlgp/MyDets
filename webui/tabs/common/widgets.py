@@ -4,7 +4,7 @@ import inspect
 
 from nicegui import run, ui
 
-from webui.bridge.processes import RUNS_DIR
+from tasks.runs import RUNS_DIR
 from webui.tabs.common.texts import t
 
 

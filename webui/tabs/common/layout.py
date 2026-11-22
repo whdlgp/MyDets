@@ -3,7 +3,7 @@ import json
 
 from nicegui import app, ui
 
-from webui.bridge.processes import list_busy_devices
+from tasks.runs import list_busy_devices
 from webui.tabs.common.texts import TEXTS, get_language, t
 from webui.tabs.common.widgets import Watcher
 

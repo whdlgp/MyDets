@@ -2,7 +2,8 @@ from collections.abc import Callable
 
 from nicegui import run, ui
 
-from webui.bridge.processes import TrainStatus, list_devices, list_statuses
+from tasks.runs import TrainStatus, list_statuses
+from webui.bridge.processes import list_devices
 from webui.tabs.common.layout import add_frame, add_page_title
 from webui.tabs.common.start_training import open_add_dialog
 from webui.tabs.common.texts import t

@@ -2,9 +2,8 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from shared.output_directory import OutputDirectory
+from tasks.runs import TrainStatus, list_busy_devices, start_train, stop_train
 from webui.bridge.configs import find_config
-from webui.bridge.processes import RUNS_DIR, TrainStatus, list_busy_devices, start_train, stop_process
 from webui.tabs.common.texts import t
 
 
@@ -58,7 +57,7 @@ def add_train_actions(status: TrainStatus, devices: list[tuple[str, str]], on_do
     """Add the stop button of a running training or the resume menu of a stopped or failed one."""
     if status.state == "training":
         def stop() -> None:
-            stop_process(OutputDirectory(RUNS_DIR / status.name).pid)
+            stop_train(status.name)
             ui.notify(t("notify.stopped", name=status.name))
             on_done()
 

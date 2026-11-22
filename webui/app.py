@@ -9,7 +9,7 @@ print("Starting the MyDets web UI...", flush=True)
 
 from nicegui import app, ui
 
-from webui.bridge.processes import RUNS_DIR
+from tasks.runs import RUNS_DIR
 
 # importing the pages registers their routes
 import webui.tabs.trainings.page

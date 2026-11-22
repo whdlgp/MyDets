@@ -8,7 +8,7 @@ from ruamel.yaml.comments import CommentedMap
 
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, TrainSettings
-from webui.bridge.processes import RUNS_DIR
+from tasks.runs import RUNS_DIR
 from webui.bridge.schema import CONNECTING_ARGS, FieldInfo, describe_class, describe_settings, list_types
 
 PRESET_DIR = Path("configs")

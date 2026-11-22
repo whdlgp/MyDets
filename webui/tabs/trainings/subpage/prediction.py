@@ -6,7 +6,8 @@ from nicegui import run, ui
 from shared.output_directory import OutputDirectory
 from shared.settings import read_config
 from tasks.predict import CONFIG as PREDICT_CONFIG
-from webui.bridge.processes import list_busy_devices, predict_images
+from tasks.runs import list_busy_devices
+from webui.bridge.processes import predict_images
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import add_busy, show_image
 

@@ -5,8 +5,10 @@ from nicegui import run, ui
 
 from shared.output_directory import OutputDirectory
 from shared.settings import read_config
+from tasks.processes import find_process
+from tasks.runs import RUNS_DIR, TrainStatus, read_status
 from webui.bridge.configs import find_config, summarize_model
-from webui.bridge.processes import RUNS_DIR, TrainStatus, find_process, list_devices, make_report, read_status
+from webui.bridge.processes import list_devices, make_report
 from webui.tabs.common.layout import add_frame
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import Watcher, add_pill
