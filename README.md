@@ -91,7 +91,7 @@ uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
 ## Example runs
 
 - Input: 416×416
-- Configs: `configs/convnext_tiny_*_voc.yaml` and `configs/convnext_tiny_*_coco.yaml`
+- Batch size: 32
 - mAP: on the val split, by pycocotools
 
 | Train → Val | Backbone | Neck | Head | Epochs | Best epoch | mAP50-95 | mAP50 |
@@ -105,9 +105,9 @@ uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
 | COCO 2017 train → val | convnext_tiny | PAN | TOOD | 24 | 23 | 0.385 | 0.548 |
 | COCO 2017 train → val | convnext_tiny | PAN | YOLOX | 24 | 24 | 0.373 | 0.566 |
 
-<img src="assets/runs/voc.jpg" alt="VOC run" width="720">
+<img src="assets/runs/voc.jpg" alt="VOC results" width="720">
 
-<img src="assets/runs/coco.jpg" alt="COCO run" width="720">
+<img src="assets/runs/coco.jpg" alt="COCO results" width="720">
 
 <sub>Loss and mAP per epoch, and `best_map.pt` on 16 random val images of RTMDet. VOC above, COCO below.</sub>
 
