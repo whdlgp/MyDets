@@ -107,8 +107,8 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
 def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when they are wrong."""
     parser = argparse.ArgumentParser(description="Detect the objects of an image with an onnx export.")
-    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
-    parser.add_argument("onnx_path", type=Path, help="onnx file of onnxtools\\export.py")
+    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs/<config name>")
+    parser.add_argument("onnx_path", type=Path, help="onnx file of onnxtools/export.py")
     parser.add_argument("image_path", type=Path, help="image to detect the objects of")
     args = parser.parse_args()
 

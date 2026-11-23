@@ -422,11 +422,11 @@ def main():
 
     The outputs and copies of the config and the class names are saved in runs/<config name>/, and an existing last.pt there is resumed.
 
-    Usage: train configs\\<config>.yaml [--device cuda:1] [--debug]
+    Usage: train configs/<config>.yaml [--device cuda:1] [--debug]
     """
     # read the arguments
     parser = argparse.ArgumentParser(description="Train a detector from a config file.")
-    parser.add_argument("config", type=Path, help="config file, such as configs\\<config>.yaml")
+    parser.add_argument("config", type=Path, help="config file, such as configs/<config>.yaml")
     parser.add_argument("--device", help="torch device such as cuda:1 or cpu, the first gpu when available by default")
     parser.add_argument("--debug", action="store_true", help="show where a NaN first occurs, which is much slower")
     args = parser.parse_args()

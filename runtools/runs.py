@@ -188,10 +188,10 @@ def choose_device(device: str | None) -> str:
 def train():
     """Start a training on a config in the background, which continues from last.pt when there is one.
 
-    Usage: train configs\\<config>.yaml [--device cuda:1] [--debug]
+    Usage: train configs/<config>.yaml [--device cuda:1] [--debug]
     """
     parser = argparse.ArgumentParser(description="Start a training in the background.")
-    parser.add_argument("config", type=Path, help="config file, such as configs\\<config>.yaml")
+    parser.add_argument("config", type=Path, help="config file, such as configs/<config>.yaml")
     parser.add_argument("--device", help="cuda:<index> or cpu, the first gpu when available by default")
     parser.add_argument("--debug", action="store_true", help="show where a NaN first occurs, which is much slower")
     args = parser.parse_args()

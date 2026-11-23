@@ -25,7 +25,7 @@ uv run mydets.py train coco <config>
 Example
 
 ```
-uv run mydets.py train voc configs\convnext_tiny_pan_yolox_voc.yaml
+uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
 ```
 
 ## Prepare the dataset
@@ -104,7 +104,7 @@ uv run mydets.py train <config> [--device DEVICE] [--debug]
 
 | Argument | Description |
 | --- | --- |
-| `<config>` | config file, such as `configs\<config>.yaml` |
+| `<config>` | config file, such as `configs/<config>.yaml` |
 | `--device` | `cuda:<index>` or `cpu`, the first GPU when available by default |
 | `--debug` | shows where a NaN first occurs, but is much slower |
 
@@ -116,7 +116,7 @@ uv run mydets.py train <config> [--device DEVICE] [--debug]
 Example
 
 ```
-uv run mydets.py train configs\my_model.yaml --device cuda:1
+uv run mydets.py train configs/my_model.yaml --device cuda:1
 ```
 
 List the devices for `--device`
@@ -170,7 +170,7 @@ uv run mydets.py predict <output_dir> <input> [--weights WEIGHTS ...] [--num-ima
 
 | Argument | Default | Description |
 | --- | --- | --- |
-| `<output_dir>` | | training folder, such as `runs\<config name>` |
+| `<output_dir>` | | training folder, such as `runs/<config name>` |
 | `<input>` | | an image, or a folder to pick random images from |
 | `--weights` | `best_loss.pt best_map.pt` | weights to draw with |
 | `--num-images` | 16 | images in the grid |
@@ -188,7 +188,7 @@ uv run mydets.py predict <output_dir> <input> [--weights WEIGHTS ...] [--num-ima
 Example
 
 ```
-uv run mydets.py predict runs\my_model data\my_dataset\val\images --weights best_map.pt --num-images 9 --seed 1
+uv run mydets.py predict runs/my_model data/my_dataset/val/images --weights best_map.pt --num-images 9 --seed 1
 ```
 
 ## Report
@@ -199,7 +199,7 @@ uv run mydets.py report <output_dir>
 
 | Argument | Description |
 | --- | --- |
-| `<output_dir>` | training folder, such as `runs\<config name>` |
+| `<output_dir>` | training folder, such as `runs/<config name>` |
 
 - Model, data, training settings, time and best results in one summary
 - Saves as `runs/<config name>/report.txt`
@@ -207,7 +207,7 @@ uv run mydets.py report <output_dir>
 Example
 
 ```
-uv run mydets.py report runs\my_model
+uv run mydets.py report runs/my_model
 ```
 
 ## Start from trained weights
@@ -225,7 +225,7 @@ Set `train.init_weights` in the config first
 | `train.dataset_dir` | your dataset |
 | `train.init_weights` | weights file to start from, such as `runs/<name>/best_map.pt` |
 
-- Copy `runs\<name>\config.yaml` of the training to `configs\user\my_model.yaml`
+- Copy `runs/<name>/config.yaml` of the training to `configs/user/my_model.yaml`
 - Keep `model` as in the config of the weights
 - Layers with another shape, such as the class outputs, are not loaded
 - The console prints how many layers were loaded and which were kept
@@ -240,7 +240,7 @@ train:
 ```
 
 ```
-uv run mydets.py train configs\user\my_model.yaml
+uv run mydets.py train configs/user/my_model.yaml
 ```
 
 ## Schedule trainings
@@ -299,8 +299,8 @@ trainings:
 Example
 
 ```
-uv run mydets.py schedule run schedules\night_run.yaml
-uv run mydets.py schedule status schedules\night_run.yaml
+uv run mydets.py schedule run schedules/night_run.yaml
+uv run mydets.py schedule status schedules/night_run.yaml
 ```
 
 ## ONNX export
@@ -321,7 +321,7 @@ uv run mydets.py onnx inference <output_dir> <onnx_path> <image_path>
 
 | Argument | Default | Description |
 | --- | --- | --- |
-| `<output_dir>` | | training folder, such as `runs\<config name>` |
+| `<output_dir>` | | training folder, such as `runs/<config name>` |
 | `<onnx_path>` | | ONNX file saved by `onnx export` |
 | `<image_path>` | | image to compare on, or to detect the objects of |
 | `--weights` | `best_loss.pt best_map.pt` | weights to export |
@@ -339,9 +339,9 @@ uv run mydets.py onnx inference <output_dir> <onnx_path> <image_path>
 Example
 
 ```
-uv run mydets.py onnx export runs\my_model
-uv run mydets.py onnx verify runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
-uv run mydets.py onnx inference runs\my_model runs\my_model\export\best_map_416x416.onnx <image>
+uv run mydets.py onnx export runs/my_model
+uv run mydets.py onnx verify runs/my_model runs/my_model/export/best_map_416x416.onnx <image>
+uv run mydets.py onnx inference runs/my_model runs/my_model/export/best_map_416x416.onnx <image>
 ```
 
 Tested exports
@@ -364,7 +364,7 @@ uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-cha
 
 | Argument | Default | Description |
 | --- | --- | --- |
-| `<output_dir>` | | training folder, such as `runs\<config name>` |
+| `<output_dir>` | | training folder, such as `runs/<config name>` |
 | `<onnx_path>` | | ONNX file saved by `onnx export` |
 | `--mode` | `int8_static` | `fp16`, `int8_static` or `int8_dynamic` |
 | `--per-channel` | off | quantize weights per channel |
@@ -383,7 +383,7 @@ uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-cha
 Example
 
 ```
-uv run mydets.py onnx quantize runs\my_model runs\my_model\export\best_map_416x416.onnx --mode fp16
+uv run mydets.py onnx quantize runs/my_model runs/my_model/export/best_map_416x416.onnx --mode fp16
 ```
 
 ## Outputs

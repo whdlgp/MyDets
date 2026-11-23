@@ -329,7 +329,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
 def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when they are wrong."""
     parser = argparse.ArgumentParser(description="Export the best models of a training to onnx.")
-    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
+    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs/<config name>")
     parser.add_argument("--weights", nargs="+", choices=CONFIG["weights"], default=CONFIG["weights"], help="weights to export")
     parser.add_argument("--image-size", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), help="fixed input size, the image_size of the config by default")
     parser.add_argument("--dynamic", action="store_true", help="dynamic batch size and input size instead of a fixed input size")

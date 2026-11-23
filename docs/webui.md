@@ -10,7 +10,7 @@ The screenshots show a small generated shapes dataset trained on the CPU, so the
 ### Local use
 
 ```
-uv run webui\app.py
+uv run webui/app.py
 ```
 
 Opens [http://localhost:8080](http://localhost:8080) in the browser. No authentication required.
@@ -18,7 +18,7 @@ Opens [http://localhost:8080](http://localhost:8080) in the browser. No authenti
 ### Remote access
 
 ```
-uv run webui\app_secure.py
+uv run webui/app_secure.py
 ```
 
 - Token-based authentication
@@ -48,7 +48,7 @@ uv run webui\app_secure.py
 4. Monitor the training, then see Results and Predict
 
 No dataset yet?
-`uv run datatools\fake_dataset.py` makes `data/fake`, a small shapes dataset to try the web UI with.
+`uv run datatools/fake_dataset.py` makes `data/fake`, a small shapes dataset to try the web UI with.
 
 ## Trainings
 

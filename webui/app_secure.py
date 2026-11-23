@@ -16,7 +16,7 @@ from webui.security.login import TokenGate
 def main():
     """Serve the web ui behind a login page that asks for the access token printed at the start.
 
-    Usage: uv run webui\\app_secure.py
+    Usage: uv run webui/app_secure.py
     """
     token = secrets.token_urlsafe(32)
     RUNS_DIR.mkdir(exist_ok=True)

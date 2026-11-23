@@ -36,7 +36,7 @@ def ignore_connection_reset(loop: asyncio.AbstractEventLoop, context: dict) -> N
 def main():
     """Serve the web ui to train, monitor and check the models of this project.
 
-    Usage: uv run webui\\app.py
+    Usage: uv run webui/app.py
     """
     RUNS_DIR.mkdir(exist_ok=True)
     app.add_media_files("/runs", RUNS_DIR)

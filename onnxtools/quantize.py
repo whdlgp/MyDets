@@ -100,8 +100,8 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
 def parse_arguments() -> argparse.Namespace:
     """Read the arguments and exit with the usage when the files are missing."""
     parser = argparse.ArgumentParser(description="Convert an ONNX export to FP16 or INT8 for inference.")
-    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
-    parser.add_argument("onnx_path", type=Path, help="ONNX file of onnxtools\\export.py")
+    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs/<config name>")
+    parser.add_argument("onnx_path", type=Path, help="ONNX file of onnxtools/export.py")
     parser.add_argument("--mode", choices=MODES, default=CONFIG["mode"], help="fp16, int8_static or int8_dynamic")
     parser.add_argument("--per-channel", action="store_true", default=CONFIG["per_channel"], help="quantize weights per channel")
     parser.add_argument("--reduce-range", action="store_true", default=CONFIG["reduce_range"], help="use the reduced quantization range")

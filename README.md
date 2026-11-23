@@ -80,12 +80,12 @@ Use Web UI or Command line.
 
 Web UI: [docs/webui.md](docs/webui.md)
 ```
-uv run webui\app.py
+uv run webui/app.py
 ```
 
 Command line: [docs/cli.md](docs/cli.md)
 ```
-uv run mydets.py train voc configs\convnext_tiny_pan_yolox_voc.yaml
+uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
 ```
 
 ## Example runs

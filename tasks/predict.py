@@ -167,7 +167,7 @@ def main():
     """
     # read the arguments
     parser = argparse.ArgumentParser(description="Draw the detections of the best models of a training.")
-    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs\\<config name>")
+    parser.add_argument("output_dir", type=Path, help="output directory of train.py, such as runs/<config name>")
     parser.add_argument("input", type=Path, help="image, or folder to pick random images from")
     parser.add_argument("--weights", nargs="+", choices=CONFIG["weights"], default=CONFIG["weights"], help="weights to draw with")
     parser.add_argument("--num-images", type=int, default=CONFIG["num_images"], help="number of random images in the grid")
