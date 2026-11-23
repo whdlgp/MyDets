@@ -5,13 +5,14 @@ from nicegui import ui
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from shared.settings import CommonSettings, PredictSettings, TrainSettings
-from webui.bridge.configs import create_yaml
+from webui.bridge.configs import create_yaml, list_dataset_options, list_weight_options
 from webui.bridge.schema import CONNECTING_ARGS, FieldInfo, describe_class, describe_settings, list_types
 from webui.tabs.common.texts import t
 
 
 SECTIONS = [("common", CommonSettings), ("train", TrainSettings), ("predict", PredictSettings)]
 TRANSFORM_LISTS = {"train": ["transforms", "val_transforms"], "predict": ["transforms"]}
+FIELD_OPTIONS = {"dataset_dir": list_dataset_options, "init_weights": list_weight_options}
 
 
 def describe_type(cls: type) -> str:
@@ -78,6 +79,13 @@ def add_field(get_mapping: Callable[[], CommentedMap], info: FieldInfo, value: o
 
         if info.choices:
             element = ui.select(info.choices, value=value if value in info.choices else None, on_change=lambda e: write(e.value))
+        elif info.name in FIELD_OPTIONS:
+            options = FIELD_OPTIONS[info.name]()
+
+            if value and value not in options:
+                options.append(value)
+
+            element = ui.select(options, value=value or None, with_input=True, new_value_mode="add-unique", clearable=True, on_change=lambda e: write(e.value or ""))
         elif info.annotation == "bool":
             element = ui.checkbox(t("editor.on"), value=bool(value), on_change=lambda e: write(e.value)).props("dense")
         elif info.annotation in ("int", "float"):

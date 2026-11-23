@@ -171,6 +171,7 @@
   "notify.download_started": "Downloading {name}",
   "notify.no_config": "The config of {name} is gone, so it cannot resume.",
   "tab.export": "Export",
+  "tab.config": "Config",
   "export.title": "ONNX export",
   "export.hint": "Raw head outputs, normalization inside, saved in runs/<name>/export/",
   "export.weights": "Weights",

@@ -6,6 +6,7 @@ import re
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
+from datatools.manager import list_datasets
 from runtools.runs import RUNS_DIR
 from shared.output_directory import OutputDirectory
 from shared.settings import CommonSettings, PredictSettings, TrainSettings
@@ -82,6 +83,16 @@ def create_config(base_path: Path, name: str) -> Path:
     path = USER_DIR / f"{name}.yaml"
     path.write_text(base_path.read_text(encoding="utf-8"), encoding="utf-8")
     return path
+
+
+def list_dataset_options() -> list[str]:
+    """List the path of every dataset in data/ and of every one that a download script can make."""
+    return [info.path.as_posix() for info in list_datasets()]
+
+
+def list_weight_options() -> list[str]:
+    """List the path of every best weights file in runs/."""
+    return [path.as_posix() for path in sorted(RUNS_DIR.glob("*/best_*.pt"))]
 
 
 def create_yaml() -> YAML:

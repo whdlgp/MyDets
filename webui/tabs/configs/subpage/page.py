@@ -3,11 +3,11 @@ from ruamel.yaml.comments import CommentedMap
 
 from webui.bridge.configs import ConfigEntry, check_config, create_yaml, find_config, is_trained, list_configs, load_config, save_config, write_config
 from webui.bridge.processes import list_devices
+from webui.tabs.common.config_dialog import open_new_config_dialog
 from webui.tabs.common.layout import add_frame, get_theme
 from webui.tabs.common.start_training import open_add_dialog
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import add_pill
-from webui.tabs.configs.common import open_new_config_dialog
 from webui.tabs.configs.subpage.form import add_config_form
 
 

@@ -267,7 +267,8 @@ class Trainer:
 
         kept = [name for name in current if name not in fitting]
         self.model.load_state_dict(fitting, strict=False)
-        print(f"init weights: {len(fitting)} loaded, {len(kept)} kept" + (f" ({', '.join(kept)})" if kept else ""))
+        kept_names = f" ({', '.join(kept)})" if kept else ""
+        print(f"init weights: {len(fitting)} loaded, {len(kept)} kept{kept_names}")
 
     def load_checkpoint(self) -> None:
         """Restore the state from last.pt, also one saved on another device."""

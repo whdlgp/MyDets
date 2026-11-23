@@ -171,6 +171,7 @@
   "notify.download_started": "{name} 다운로드 시작",
   "notify.no_config": "{name}의 설정 파일이 없어 재개할 수 없습니다.",
   "tab.export": "Export",
+  "tab.config": "설정",
   "export.title": "ONNX export",
   "export.hint": "head의 raw 출력, 정규화 포함, runs/<name>/export/에 저장",
   "export.weights": "가중치",

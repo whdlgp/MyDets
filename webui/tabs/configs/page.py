@@ -3,10 +3,10 @@ from nicegui import ui
 from shared.settings import read_config
 from webui.bridge.configs import ConfigEntry, is_trained, list_configs, summarize_model
 from webui.bridge.processes import list_devices
+from webui.tabs.common.config_dialog import open_new_config_dialog
 from webui.tabs.common.layout import add_frame, add_page_title
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import add_pill
-from webui.tabs.configs.common import open_new_config_dialog
 
 
 @ui.page("/configs")

@@ -7,8 +7,9 @@ from runtools.processes import find_process
 from runtools.runs import RUNS_DIR, TrainStatus, read_status
 from shared.output_directory import OutputDirectory
 from shared.settings import read_config
-from webui.bridge.configs import find_config, summarize_model
+from webui.bridge.configs import ConfigEntry, find_config, list_configs, summarize_model
 from webui.bridge.processes import list_devices, make_report
+from webui.tabs.common.config_dialog import open_new_config_dialog
 from webui.tabs.common.layout import add_frame
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import Watcher, add_pill
@@ -53,6 +54,7 @@ def training_page(name: str) -> None:
             results_tab = ui.tab("results", t("tab.results"))
             predict_tab = ui.tab("predict", t("tab.predict"))
             export_tab = ui.tab("export", t("tab.export"))
+            config_tab = ui.tab("config", t("tab.config"))
 
         with ui.tab_panels(tabs, value=monitor_tab).classes("w-full bg-transparent").props("animated=false"):
             with ui.tab_panel(monitor_tab).classes("p-0 gap-4"):
@@ -70,9 +72,27 @@ def training_page(name: str) -> None:
                 export_panel = ui.refreshable(add_export)
                 export_panel(output)
 
+            with ui.tab_panel(config_tab).classes("p-0 gap-4"):
+                add_config(output)
+
         # the results and the weights appear while the page is open, so these tabs are drawn again when opened
         panels = {"results": results_panel, "predict": predict_panel, "export": export_panel}
         tabs.on_value_change(lambda e: panels[e.value].refresh() if e.value in panels else None)
+
+
+def add_config(output: OutputDirectory) -> None:
+    """Add the config.yaml of a training with the button that copies it to a new config."""
+    source = ConfigEntry(f"runs/{output.path.name}", output.config, preset=False, locked=True)
+
+    with ui.column().classes("card w-full gap-0"):
+        with ui.row().classes("card-head w-full items-center justify-between"):
+            with ui.column().classes("gap-0"):
+                ui.label(t("tab.config")).classes("section-title")
+                ui.label("config.yaml").classes("caption mono")
+
+            ui.button(t("action.copy_new"), icon="content_copy", on_click=lambda: open_new_config_dialog([source, *list_configs()], source)).props("outline dense no-caps").classes("px-3")
+
+        ui.label(output.config.read_text(encoding="utf-8")).classes("mono text-xs whitespace-pre overflow-x-auto p-5 w-full")
 
 
 def add_training_header(output: OutputDirectory, shown: dict, devices: list[tuple[str, str]], on_change: Callable[[TrainStatus], None]) -> None:
