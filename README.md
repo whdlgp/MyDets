@@ -90,20 +90,26 @@ uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
 
 ## Example runs
 
-- Model: ConvNeXt-T, PAN and YOLOX, input 416×416
-- Configs: `convnext_tiny_pan_yolox_voc` and `convnext_tiny_pan_yolox_coco`
+- Input: 416×416
+- Configs: `configs/convnext_tiny_*_voc.yaml` and `configs/convnext_tiny_*_coco.yaml`
 - mAP: on the val split, by pycocotools
 
-| Train → val | Epochs | Best epoch | mAP50-95 | mAP50 | Time |
-| --- | --- | --- | --- | --- | --- |
-| VOC 07+12 → 07 test | 100 | 67 | 0.594 | 0.829 | 9.4 h |
-| COCO 2017 train → val | 24 | 24 | 0.364 | 0.551 | 13.8 h |
+| Train → Val | Backbone | Neck | Head | Epochs | Best epoch | mAP50-95 | mAP50 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| VOC 07+12 → 07 test | convnext_tiny | CSPNeXtPAFPN | RTMDet | 100 | 71 | 0.647 | 0.856 |
+| VOC 07+12 → 07 test | convnext_tiny | PAN | RetinaNet | 100 | 76 | 0.566 | 0.831 |
+| VOC 07+12 → 07 test | convnext_tiny | PAN | TOOD | 100 | 69 | 0.634 | 0.852 |
+| VOC 07+12 → 07 test | convnext_tiny | PAN | YOLOX | 100 | 70 | 0.605 | 0.832 |
+| COCO 2017 train → val | convnext_tiny | CSPNeXtPAFPN | RTMDet | 24 | 24 | 0.397 | 0.559 |
+| COCO 2017 train → val | convnext_tiny | PAN | RetinaNet | 24 | 24 | 0.335 | 0.519 |
+| COCO 2017 train → val | convnext_tiny | PAN | TOOD | 24 | 23 | 0.385 | 0.548 |
+| COCO 2017 train → val | convnext_tiny | PAN | YOLOX | 24 | 24 | 0.373 | 0.566 |
 
-<img src="assets/runs/voc.png" alt="VOC run" width="720">
+<img src="assets/runs/voc.jpg" alt="VOC run" width="720">
 
-<img src="assets/runs/coco.png" alt="COCO run" width="720">
+<img src="assets/runs/coco.jpg" alt="COCO run" width="720">
 
-<sub>Loss and mAP per epoch, and `best_map.pt` on 16 random val images. VOC above, COCO below.</sub>
+<sub>Loss and mAP per epoch, and `best_map.pt` on 16 random val images of RTMDet. VOC above, COCO below.</sub>
 
 Still looking for better settings.
 
@@ -111,7 +117,7 @@ Still looking for better settings.
 
 Thanks to the authors of the works below.
 
-| Algorithm | Title | Link |
+| Component | Title | Link |
 | --- | --- | --- |
 | RetinaNet | Focal Loss for Dense Object Detection | https://arxiv.org/abs/1708.02002 |
 | YOLOX | YOLOX: Exceeding YOLO Series in 2021 | https://arxiv.org/abs/2107.08430 |
