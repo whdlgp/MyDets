@@ -193,12 +193,14 @@ train:
 ```
 uv run mydets.py train configs\my_model.yaml
 uv run mydets.py train configs\my_model.yaml --device cuda:1
+uv run mydets.py train configs\my_model.yaml --debug
 ```
 
 - Starts in the background and returns at once
 - Keeps going when the terminal is closed
 - Saves in `runs/<config name>/`
 - Running again resumes from `last.pt`, also on another device
+- `--debug` shows where a NaN first occurs, but is much slower
 
 Check on it
 

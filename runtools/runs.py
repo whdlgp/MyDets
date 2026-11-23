@@ -101,13 +101,14 @@ def find_config(name: str) -> Path | None:
     return next((path for folder in CONFIG_DIRS if (path := folder / f"{name}.yaml").exists()), None)
 
 
-def start_train(config_path: Path, device: str, schedule: str | None = None) -> None:
+def start_train(config_path: Path, device: str, schedule: str | None = None, debug: bool = False) -> None:
     """Start train on a config, detached from the caller so that it keeps going when the caller stops.
 
     Args:
         config_path: config to train, whose last.pt is resumed if there is one.
         device: cuda:<index> or cpu, refused when a running training uses it.
         schedule: name of the schedule that starts this training, which then cannot be stopped alone.
+        debug: whether to show where a NaN first occurs, which is much slower.
     """
     if not Path(config_path).exists():
         raise ValueError(f"no config {config_path}")
@@ -125,7 +126,12 @@ def start_train(config_path: Path, device: str, schedule: str | None = None) -> 
         raise ValueError(f"{device} is in use by {busy[device]}")
 
     output.path.mkdir(parents=True, exist_ok=True)
-    start_process(["-m", "tasks.train", str(config_path), "--device", device], output.console, output.pid, {"device": device, **({"schedule": schedule} if schedule else {})})
+    command = ["-m", "tasks.train", str(config_path), "--device", device]
+
+    if debug:
+        command.append("--debug")
+
+    start_process(command, output.console, output.pid, {"device": device, **({"schedule": schedule} if schedule else {})})
 
 
 def resume_train(name: str, device: str) -> None:
@@ -182,14 +188,15 @@ def choose_device(device: str | None) -> str:
 def train():
     """Start a training on a config in the background, which continues from last.pt when there is one.
 
-    Usage: train configs\\<config>.yaml [--device cuda:1]
+    Usage: train configs\\<config>.yaml [--device cuda:1] [--debug]
     """
     parser = argparse.ArgumentParser(description="Start a training in the background.")
     parser.add_argument("config", type=Path, help="config file, such as configs\\<config>.yaml")
     parser.add_argument("--device", help="cuda:<index> or cpu, the first gpu when available by default")
+    parser.add_argument("--debug", action="store_true", help="show where a NaN first occurs, which is much slower")
     args = parser.parse_args()
     device = choose_device(args.device)
-    start_train(args.config, device)
+    start_train(args.config, device, debug=args.debug)
     output = OutputDirectory.from_config(args.config)
     print(f"Started: {output.path} on {device}, pid {read_pid(output.pid)['pid']}")
 
