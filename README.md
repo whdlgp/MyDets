@@ -416,6 +416,21 @@ runs/<config name>
 └─ train.pid          process of a training started in the background
 ```
 
+## References
+
+Thanks to the authors of the works below.
+
+| Algorithm | Title | Link |
+| --- | --- | --- |
+| RetinaNet | Focal Loss for Dense Object Detection | https://arxiv.org/abs/1708.02002 |
+| YOLOX | YOLOX: Exceeding YOLO Series in 2021 | https://arxiv.org/abs/2107.08430 |
+| TOOD | TOOD: Task-aligned One-stage Object Detection | https://arxiv.org/abs/2108.07755 |
+| RTMDet, CSPNeXtPAFPN | RTMDet: An Empirical Study of Designing Real-Time Object Detectors | https://arxiv.org/abs/2212.07784 |
+| PAN | Path Aggregation Network for Instance Segmentation | https://arxiv.org/abs/1803.01534 |
+| BiFPN | EfficientDet: Scalable and Efficient Object Detection | https://arxiv.org/abs/1911.09070 |
+| HybridEncoder | DETRs Beat YOLOs on Real-time Object Detection | https://arxiv.org/abs/2304.08069 |
+| ConvNeXt | A ConvNet for the 2020s | https://arxiv.org/abs/2201.03545 |
+
 ## License
 
 - Apache-2.0
