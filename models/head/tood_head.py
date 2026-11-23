@@ -5,6 +5,7 @@ import math
 import torch
 from torch import Tensor, nn
 from torch import distributed as dist
+from torch.autograd.function import FunctionCtx
 from torch.nn import functional as F
 from torchvision.ops import batched_nms, box_convert, deform_conv2d
 
@@ -19,6 +20,26 @@ def reduce_mean(tensor: Tensor) -> Tensor:
     tensor = tensor.clone()
     dist.all_reduce(tensor.div_(dist.get_world_size()), op=dist.ReduceOp.SUM)
     return tensor
+
+
+class SigmoidGeometricMean(torch.autograd.Function):
+    """Geometric mean of two sigmoids with its analytic gradient, which stays finite where the product underflows."""
+
+    @staticmethod
+    def forward(ctx: FunctionCtx, x: Tensor, y: Tensor) -> Tensor:
+        """Compute sqrt(sigmoid(x) * sigmoid(y))."""
+        x_sigmoid, y_sigmoid = x.sigmoid(), y.sigmoid()
+        mean = (x_sigmoid * y_sigmoid).sqrt()
+        ctx.save_for_backward(x_sigmoid, y_sigmoid, mean)
+        return mean
+
+    @staticmethod
+    def backward(ctx: FunctionCtx, grad_output: Tensor) -> tuple[Tensor, Tensor]:
+        """Compute the gradients of both inputs."""
+        x_sigmoid, y_sigmoid, mean = ctx.saved_tensors
+        x_grad = grad_output * mean * (1 - x_sigmoid) / 2
+        y_grad = grad_output * mean * (1 - y_sigmoid) / 2
+        return x_grad, y_grad
 
 
 class ModulatedDeformConv(nn.Module):
@@ -192,7 +213,8 @@ class TOODHead(Head):
             # the class score is the geometric mean of the class and the alignment probabilities
             cls_logits = self.tood_cls(cls_feat)
             cls_prob = self.cls_prob_conv2(F.relu(self.cls_prob_conv1(feat)))
-            cls_score = (cls_logits.sigmoid() * cls_prob.sigmoid()).sqrt()
+            # custom backward, since the autograd of sqrt gives NaN on underflow
+            cls_score = SigmoidGeometricMean.apply(cls_logits, cls_prob)
 
             reg = self.tood_reg(reg_feat)
             batch_anchors = level_anchors.repeat(batch_size, 1)
@@ -212,7 +234,12 @@ class TOODHead(Head):
 
             # each box side is sampled bilinearly at its own predicted offset
             sampling_weight = level_boxes.new_ones(4, 1, 1, 1)
-            level_boxes = deform_conv2d(level_boxes.contiguous(), offset.contiguous(), sampling_weight)
+            sampled_boxes = deform_conv2d(level_boxes.contiguous(), offset.contiguous(), sampling_weight)
+
+            # revert a flipped box to the box before sampling
+            x_flipped = sampled_boxes[:, 0:1] > sampled_boxes[:, 2:3]
+            y_flipped = sampled_boxes[:, 1:2] > sampled_boxes[:, 3:4]
+            level_boxes = torch.where(x_flipped | y_flipped, level_boxes, sampled_boxes)
             cls_scores.append(cls_score.flatten(2))
             boxes.append(level_boxes.flatten(2))
             anchors.append(level_anchors)
@@ -343,8 +370,9 @@ class TOODHead(Head):
             loss_cls = self.aligned_focal_loss(probs, targets_onehot * metrics[:, None]).sum()
             cls_factor = metrics.sum()
 
+        # floor the normalizers at 1
         cls_factor = (reduce_mean(cls_factor) if self.training else cls_factor).item()
-        loss_cls = loss_cls / (cls_factor if cls_factor >= 1e-12 else 1)
+        loss_cls = loss_cls / max(cls_factor, 1.0)
         loss_box = boxes.sum() * 0
         box_weights = metrics[pos]
 
@@ -358,7 +386,7 @@ class TOODHead(Head):
         if pos.any():
             # the GIoU loss weight is 2, computed in strides
             losses = self.giou_loss(boxes.reshape(-1, 4)[pos], gt_boxes[pos] / strides[pos, None]) * box_weights
-            loss_box = 2.0 * losses.sum() / (box_factor if box_factor >= 1e-12 else 1)
+            loss_box = 2.0 * losses.sum() / max(box_factor, 1.0)
 
         return {"loss": loss_cls + loss_box, "loss_cls": loss_cls, "loss_box": loss_box}
 
