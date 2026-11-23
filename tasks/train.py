@@ -55,6 +55,10 @@ class Trainer:
 
         # model
         self.model = build_model(config["model"], len(self.names)).to(self.device.torch_device)
+
+        if self.settings.init_weights and not self.output.last.exists():
+            self.load_weights()
+
         self.network = self.prepare_model()
         self.ema = AveragedModel(self.model, multi_avg_fn=self.update_ema, use_buffers=True) if self.settings.ema else None
 
@@ -246,6 +250,24 @@ class Trainer:
             "torch": torch.get_rng_state(),
             "device": self.device.state()
         }, self.output.last)
+
+    def load_weights(self) -> None:
+        """Load the layers of the init_weights file that fit the model, leaving the others as they are."""
+        path = Path(self.settings.init_weights)
+
+        if not path.exists():
+            raise ValueError(f"no weights {path}")
+
+        weights = self.output.load(path)
+        current = self.model.state_dict()
+        fitting = {name: value for name, value in weights.items() if name in current and value.shape == current[name].shape}
+
+        if not fitting:
+            raise ValueError(f"no layer of {path} fits the model")
+
+        kept = [name for name in current if name not in fitting]
+        self.model.load_state_dict(fitting, strict=False)
+        print(f"init weights: {len(fitting)} loaded, {len(kept)} kept" + (f" ({', '.join(kept)})" if kept else ""))
 
     def load_checkpoint(self) -> None:
         """Restore the state from last.pt, also one saved on another device."""

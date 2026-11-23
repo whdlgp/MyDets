@@ -27,6 +27,7 @@ class TrainSettings:
         dataset_dir: darknet-format dataset with names.txt and the train and val splits.
         transforms: train transforms in order, each as {"type": class name, "args": constructor arguments}.
         val_transforms: val transforms in order, in the same form as transforms.
+        init_weights: weights file to start from, such as runs/<name>/best_map.pt, empty to start from scratch.
         batch_size: number of images per batch.
         num_workers: number of data loader processes.
         epochs: number of epochs.
@@ -43,6 +44,7 @@ class TrainSettings:
     dataset_dir: str
     transforms: list[dict]
     val_transforms: list[dict]
+    init_weights: str = ""
     batch_size: int = 16
     num_workers: int = 8
     epochs: int = 100
