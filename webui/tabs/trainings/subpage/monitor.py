@@ -2,7 +2,7 @@ from nicegui import ui
 
 from runtools.runs import TrainStatus, read_log, read_status
 from shared.output_directory import OutputDirectory
-from webui.bridge.processes import parse_step, read_console
+from webui.bridge.processes import parse_progress, parse_step, read_console
 from webui.tabs.common.layout import find_accent
 from webui.tabs.common.texts import t
 from webui.tabs.common.widgets import CONFIG, Watcher
@@ -87,9 +87,11 @@ class Monitor:
         """Draw the values that read returned."""
         log, status, lines = values
         step = parse_step(lines) if status.state == "training" else None
+        progress = max(status.epoch, parse_progress(lines)) if status.state == "training" else status.epoch
+        running = min(status.epoch + 1, status.epochs) if status.state == "training" else status.epoch
         self.console.set_text("\n".join(lines) if lines else t("console.empty"))
-        self.epoch_label.set_text(t("monitor.epoch", epoch=status.epoch, epochs=status.epochs))
-        self.epoch_bar.set_value(status.epoch / status.epochs if status.epochs else 0)
+        self.epoch_label.set_text(t("monitor.epoch", epoch=running, epochs=status.epochs))
+        self.epoch_bar.set_value(progress / status.epochs if status.epochs else 0)
         self.step_label.set_text(t("monitor.step", step=step[0], steps=step[1]) if step else "")
         self.empty_label.set_visibility(not log)
 
@@ -97,7 +99,7 @@ class Monitor:
             return
 
         per_epoch = status.elapsed / len(log)
-        remaining = format_seconds((status.epochs - status.epoch) * per_epoch) if status.state == "training" else "—"
+        remaining = format_seconds((status.epochs - progress) * per_epoch) if status.state == "training" else "—"
         self.time_labels["elapsed"].set_text(format_seconds(status.elapsed))
         self.time_labels["remaining"].set_text(remaining)
         self.time_labels["per_epoch"].set_text(f"{per_epoch:.0f}s")

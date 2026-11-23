@@ -9,7 +9,7 @@ from webui.tabs.common.texts import t
 
 
 CONFIG = {
-    "refresh_seconds": 2,
+    "refresh_seconds": 1,
     "console_tail": 20,
     "console_lines": 300
 }

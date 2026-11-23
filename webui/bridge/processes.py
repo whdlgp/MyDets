@@ -40,6 +40,18 @@ def parse_step(lines: list[str]) -> tuple[int, int] | None:
     return None
 
 
+def parse_progress(lines: list[str]) -> float:
+    """Find the epochs done, with the part of the running epoch, from the last progress bar in the console lines, 0 when there is none."""
+    for line in reversed(lines):
+        match = re.search(r"epoch (\d+)/\d+ (train|val):.*?(\d+)/(\d+) \[", line)
+
+        if match:
+            part = int(match[3]) / int(match[4]) if match[2] == "train" else 1.0
+            return int(match[1]) - 1 + part
+
+    return 0.0
+
+
 def predict_images(output_dir: Path, input_path: Path, weights: list[str], num_images: int, seed: int, device: str) -> list[Path]:
     """Run predict.py on an image or a folder and wait for it.
 
