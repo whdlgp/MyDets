@@ -1,36 +1,13 @@
 from torch import nn
 
-from models.backbone.timm_backbone import TimmBackbone
+from models.base import Backbone, Detector, Head, Neck
 
-from models.neck.bifpn import BiFPN
-from models.neck.cspnext_pafpn import CSPNeXtPAFPN
-from models.neck.hybrid_encoder import HybridEncoder
-from models.neck.pan import PAN
+# implementations, listed by class
+BACKBONES: list[type[Backbone]] = []
 
-from models.head.retinanet_head import RetinaNetHead
-from models.head.rtmdet_head import RTMDetSepBNHead
-from models.head.tood_head import TOODHead
-from models.head.yolox_head import YOLOXHead
+NECKS: list[type[Neck]] = []
 
-from models.base import Detector
-
-BACKBONES = [
-    TimmBackbone
-]
-
-NECKS = [
-    BiFPN,
-    CSPNeXtPAFPN,
-    HybridEncoder,
-    PAN
-]
-
-HEADS = [
-    RetinaNetHead,
-    RTMDetSepBNHead,
-    TOODHead,
-    YOLOXHead
-]
+HEADS: list[type[Head]] = []
 
 ACTIVATIONS = {
     "gelu": nn.GELU,

@@ -33,11 +33,11 @@ class TrainSettings:
         epochs: number of epochs.
         warmup_epochs: epochs of linear learning rate warmup.
         freeze_epochs: first epochs with the backbone frozen.
-        close_mosaic_epochs: mosaic off for the last N + 1 epochs, like the original YOLOX trainer.
+        close_mosaic_epochs: mosaic off for the last N + 1 epochs.
         lr: peak learning rate of AdamW.
         weight_decay: weight decay of AdamW, not applied to norms and biases.
         ema: evaluate and save the EMA weights.
-        amp: mixed precision, bfloat16 if supported and float16 otherwise.
+        amp: bfloat16 mixed precision, off when the gpu has no bfloat16.
         seed: random seed.
     """
 

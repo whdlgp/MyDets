@@ -62,7 +62,7 @@ class Trainer:
         self.network = self.prepare_model()
         self.ema = AveragedModel(self.model, multi_avg_fn=self.update_ema, use_buffers=True) if self.settings.ema else None
 
-        # data, where close_mosaic_epochs N closes the last N + 1 epochs like the original YOLOX trainer
+        # data, where close_mosaic_epochs N closes the last N + 1 epochs
         self.close_mosaic_epoch = self.epochs - self.settings.close_mosaic_epochs - 1
         self.mosaic = True
         self.train_loader, self.val_loader = self.create_loaders()
@@ -147,9 +147,8 @@ class Trainer:
             losses = self.model.head.loss(outputs, targets, state)
 
             self.optimizer.zero_grad(set_to_none=True)
-            self.device.scaler.scale(losses["loss"]).backward()
-            self.device.scaler.step(self.optimizer)
-            self.device.scaler.update()
+            losses["loss"].backward()
+            self.optimizer.step()
             self.scheduler.step()
 
             if self.ema is not None:

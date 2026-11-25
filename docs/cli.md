@@ -25,7 +25,7 @@ uv run mydets.py train coco <config>
 Example
 
 ```
-uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
+uv run mydets.py train voc configs/my_model_voc.yaml
 ```
 
 ## Prepare the dataset
@@ -268,7 +268,7 @@ devices:
 - cuda:1
 paused: false
 trainings:
-- config: convnext_tiny_pan_yolox_voc
+- config: my_model_voc
   status: pending
   attempts: 0
 - config: my_model
@@ -344,22 +344,15 @@ uv run mydets.py onnx verify runs/my_model runs/my_model/export/best_map_416x416
 uv run mydets.py onnx inference runs/my_model runs/my_model/export/best_map_416x416.onnx <image>
 ```
 
-Tested exports
-
-| Head | Fixed, opset 16~20 | Dynamic | Simplify |
-| --- | --- | --- | --- |
-| YOLOX, RTMDet, RetinaNet | ✓ | ✓ | ✓ |
-| TOOD | ✓ | ✓ | ✓ |
-
-- Checked against torch on onnxruntime 1.32, CPU
-- TOOD below opset 19 has no DeformConv, so it is exported as GridSample and Conv, slower
+- `onnx verify` checks an export against torch on onnxruntime
+- deform_conv2d below opset 19 has no DeformConv, so it is exported as GridSample and Conv, slower
 
 ## ONNX quantization
 
 Quantizes exported ONNX models to FP16 or INT8.
 
 ```
-uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-channel] [--reduce-range] [--calibration-method METHOD]
+uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-channel] [--reduce-range]
 ```
 
 | Argument | Default | Description |
@@ -369,7 +362,6 @@ uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-cha
 | `--mode` | `int8_static` | `fp16`, `int8_static` or `int8_dynamic` |
 | `--per-channel` | off | quantize weights per channel |
 | `--reduce-range` | off | use the reduced quantization range |
-| `--calibration-method` | `minmax` | `minmax` or `entropy`, calibration of `int8_static` |
 
 | Mode | Method | Output |
 | --- | --- | --- |
@@ -377,7 +369,7 @@ uv run mydets.py onnx quantize <output_dir> <onnx_path> [--mode MODE] [--per-cha
 | `int8_static` | Static quantization (QDQ) | `_int8_static.onnx` |
 | `int8_dynamic` | Dynamic quantization (QOperator) | `_int8_dynamic.onnx` |
 
-- Static quantization calibrates on up to 500 random images of the validation dataset
+- Static quantization calibrates the min and max of the activations on up to 500 random images of the validation dataset
 - Saves quantized models in `runs/<config name>/export/`
 
 Example

@@ -75,7 +75,7 @@ def count_parameters(model_config: dict, num_classes: int) -> str:
 
 
 def describe_module(module_config: dict) -> str:
-    """Name a module by its type, with the timm model name for a backbone."""
+    """Name a module by its type, with the model name for a backbone."""
     name = (module_config.get("args") or {}).get("name")
     return f"{module_config['type']} ({name})" if name else module_config["type"]
 

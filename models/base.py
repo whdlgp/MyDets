@@ -41,7 +41,10 @@ class Detections:
 
 
 class Backbone(nn.Module, ABC):
-    """Feature extractor that returns multi-scale feature maps."""
+    """Feature extractor that returns multi-scale feature maps.
+
+    Implementations take a pretrained argument, which report, export, verify and inference set to False to skip loading weights.
+    """
 
     out_channels: list[int]
     out_strides: list[int]

@@ -12,8 +12,8 @@ My object detection framework aiming to be copyleft-free
 - I needed a detection framework I can build my own way, without license worries
 - Popular detection codebases are often copyleft (GPL, AGPL)
 - I don't like projects like Ultralytics
-  - They use the YOLO name as their own, with no real respect for its authors
-  - AGPL for everyone, a paid license for commercial use
+  - I don't agree with using the YOLO name for models the original YOLO authors did not make
+  - Their license is AGPL-3.0, with a paid license for commercial use
 - I don't like heavy frameworks
   - Too many layers to follow
   - Their own package tools to install
@@ -22,20 +22,22 @@ My object detection framework aiming to be copyleft-free
 
 - No copyleft code
 - Swappable backbone, neck and head
-- Faithful to the original structures
+- Low patent and license risk first
+  - A structure is replaced by a reasonable alternative when the original is risky
+  - The change is noted at the top of the file
+- I respect the original authors
+  - Every structure comes from their work, which is credited in `README.md` and `THIRD_PARTY_NOTICES.txt`
 
 ## Components
 
 | Part | Implementations |
 | --- | --- |
-| Backbone | timm models |
-| Neck | PAN, BiFPN, CSPNeXtPAFPN, HybridEncoder |
-| Head | YOLOX, TOOD, RTMDet, RetinaNet |
+| Backbone | None yet |
+| Neck | None yet |
+| Head | None yet |
 
-- I respect the original authors as much as I can
-- Each part follows its original implementation as closely as possible
-- Checked against the official code
-- Small differences may remain
+- Backbone, Neck and Head are interfaces in `models/base.py`
+- An implementation is added after its patents and licenses are checked
 
 ## Setup
 
@@ -85,33 +87,16 @@ uv run webui/app.py
 
 Command line: [docs/cli.md](docs/cli.md)
 ```
-uv run mydets.py train voc configs/convnext_tiny_pan_yolox_voc.yaml
+uv run mydets.py train voc configs/my_model_voc.yaml
 ```
 
-## Example runs
+## Patents and licenses
 
-- Input: 416×416
-- Batch size: 32
-- mAP: on the val split, by pycocotools
-
-| Train → Val | Backbone | Neck | Head | Epochs | Best epoch | mAP50-95 | mAP50 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| VOC 07+12 → 07 test | convnext_tiny | CSPNeXtPAFPN | RTMDet | 100 | 71 | 0.647 | 0.856 |
-| VOC 07+12 → 07 test | convnext_tiny | PAN | RetinaNet | 100 | 76 | 0.566 | 0.831 |
-| VOC 07+12 → 07 test | convnext_tiny | PAN | TOOD | 100 | 69 | 0.634 | 0.852 |
-| VOC 07+12 → 07 test | convnext_tiny | PAN | YOLOX | 100 | 70 | 0.605 | 0.832 |
-| COCO 2017 train → val | convnext_tiny | CSPNeXtPAFPN | RTMDet | 24 | 24 | 0.397 | 0.559 |
-| COCO 2017 train → val | convnext_tiny | PAN | RetinaNet | 24 | 24 | 0.335 | 0.519 |
-| COCO 2017 train → val | convnext_tiny | PAN | TOOD | 24 | 23 | 0.385 | 0.548 |
-| COCO 2017 train → val | convnext_tiny | PAN | YOLOX | 24 | 24 | 0.373 | 0.566 |
-
-<img src="assets/runs/voc.jpg" alt="VOC results" width="720">
-
-<img src="assets/runs/coco.jpg" alt="COCO results" width="720">
-
-<sub>Loss and mAP per epoch, and `best_map.pt` on 16 random val images of RTMDet. VOC above, COCO below.</sub>
-
-Still looking for better settings.
+- Apache-2.0 covers the code of this project, not the patents of third parties
+- Known patents are avoided by design
+  - bfloat16 training without loss scaling
+  - min-max INT8 calibration only
+- Datasets and pretrained weights have their own terms, check them before commercial use
 
 ## References
 
@@ -119,16 +104,11 @@ Thanks to the authors of the works below.
 
 | Component | Title | Link |
 | --- | --- | --- |
-| RetinaNet | Focal Loss for Dense Object Detection | https://arxiv.org/abs/1708.02002 |
-| YOLOX | YOLOX: Exceeding YOLO Series in 2021 | https://arxiv.org/abs/2107.08430 |
-| TOOD | TOOD: Task-aligned One-stage Object Detection | https://arxiv.org/abs/2108.07755 |
-| RTMDet, CSPNeXtPAFPN | RTMDet: An Empirical Study of Designing Real-Time Object Detectors | https://arxiv.org/abs/2212.07784 |
-| PAN | Path Aggregation Network for Instance Segmentation | https://arxiv.org/abs/1803.01534 |
-| BiFPN | EfficientDet: Scalable and Efficient Object Detection | https://arxiv.org/abs/1911.09070 |
-| HybridEncoder | DETRs Beat YOLOs on Real-time Object Detection | https://arxiv.org/abs/2304.08069 |
-| ConvNeXt | A ConvNet for the 2020s | https://arxiv.org/abs/2201.03545 |
+| Mosaic augmentation | YOLOv4: Optimal Speed and Accuracy of Object Detection | https://arxiv.org/abs/2004.10934 |
+| AdamW | Decoupled Weight Decay Regularization | https://arxiv.org/abs/1711.05101 |
+| Cosine annealing | SGDR: Stochastic Gradient Descent with Warm Restarts | https://arxiv.org/abs/1608.03983 |
 
 ## License
 
 - Apache-2.0
-- Third party code: `THIRD_PARTY_NOTICES.txt`
+- Dependencies and their licenses: `THIRD_PARTY_NOTICES.txt`

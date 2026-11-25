@@ -200,7 +200,7 @@ class RandomHSV:
 
 
 class Mosaic:
-    """Replace the batch by mosaics of 4 images, with a probability."""
+    """Replace the batch by YOLOv4-style mosaics of 4 images, with a probability."""
 
     def __init__(self, probability: float = 0.5) -> None:
         """Initialize the transform.

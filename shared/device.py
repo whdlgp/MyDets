@@ -9,7 +9,7 @@ class Device:
 
         Args:
             name: torch device such as cuda, cuda:1 or cpu, None for cuda when available and cpu otherwise.
-            amp: mixed precision on cuda, bfloat16 if supported and float16 with gradient scaling otherwise.
+            amp: bfloat16 mixed precision on cuda, off when the gpu has no bfloat16.
             benchmark: let cudnn pick the fastest conv for each input size, for training with few input sizes.
         """
         if name is not None and name.split(":")[0] not in ["cuda", "cpu"]:
@@ -31,32 +31,23 @@ class Device:
         torch.backends.cudnn.benchmark = benchmark and is_cuda
         self.pin_memory = is_cuda
 
-        # bfloat16 needs no gradient scaling, and a disabled scaler passes everything through
-        self.amp_dtype = None
-
-        if amp and is_cuda:
-            self.amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-
-        self.scaler = torch.amp.GradScaler(self.torch_device.type, enabled=self.amp_dtype == torch.float16)
+        # bfloat16 only, float16 would need loss scaling
+        self.amp_dtype = torch.bfloat16 if amp and is_cuda and torch.cuda.is_bf16_supported() else None
 
     def autocast(self) -> torch.autocast:
         """Return the mixed precision context of the device, which does nothing when AMP is off."""
         return torch.autocast(self.torch_device.type, dtype=self.amp_dtype, enabled=self.amp_dtype is not None)
 
     def state(self) -> dict:
-        """Return the random state of the gpu and the gradient scaler state, to save in a checkpoint."""
+        """Return the random state of the gpu, to save in a checkpoint."""
         random_state = torch.cuda.get_rng_state(self.torch_device) if self.torch_device.type == "cuda" else None
-        return {"random": random_state, "scaler": self.scaler.state_dict()}
+        return {"random": random_state}
 
     def restore(self, state: dict) -> None:
         """Restore a state from state(), skipping the parts that do not apply to this device."""
         # a gpu random state applies only to a gpu
         if state["random"] is not None and self.torch_device.type == "cuda":
             torch.cuda.set_rng_state(state["random"], self.torch_device)
-
-        # the scaler state is empty when it was saved with bfloat16 or on the cpu
-        if state["scaler"]:
-            self.scaler.load_state_dict(state["scaler"])
 
     @staticmethod
     def list_devices() -> list[tuple[str, str]]:

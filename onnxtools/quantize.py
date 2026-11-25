@@ -23,7 +23,6 @@ CONFIG = {
     "mode": "int8_static",
     "per_channel": False,
     "reduce_range": False,
-    "calibration_method": "minmax",
     "calibration_samples": 500,
     "calibration_seed": 0
 }
@@ -32,11 +31,6 @@ MODES = {
     "fp16": ("FP16", "Float16 conversion"),
     "int8_static": ("INT8", "Static quantization (QDQ)"),
     "int8_dynamic": ("INT8", "Dynamic quantization (QOperator)")
-}
-
-CALIBRATION_METHODS = {
-    "minmax": ortq.CalibrationMethod.MinMax,
-    "entropy": ortq.CalibrationMethod.Entropy
 }
 
 IMAGE_EXTENSIONS = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
@@ -105,7 +99,6 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--mode", choices=MODES, default=CONFIG["mode"], help="fp16, int8_static or int8_dynamic")
     parser.add_argument("--per-channel", action="store_true", default=CONFIG["per_channel"], help="quantize weights per channel")
     parser.add_argument("--reduce-range", action="store_true", default=CONFIG["reduce_range"], help="use the reduced quantization range")
-    parser.add_argument("--calibration-method", choices=CALIBRATION_METHODS, default=CONFIG["calibration_method"], help="calibration of int8_static")
     args = parser.parse_args()
 
     missing = [path for path in [args.output_dir / "config.yaml", args.output_dir / "names.txt", args.onnx_path] if not path.exists()]
@@ -165,7 +158,7 @@ def main():
         reader = CalibrationImages(paths, config, load_onnx_model(args.onnx_path).image_size)
         ortq.quantize_static(
             args.onnx_path, output_path, reader, quant_format=ortq.QuantFormat.QDQ, activation_type=ortq.QuantType.QUInt8, weight_type=ortq.QuantType.QInt8,
-            calibrate_method=CALIBRATION_METHODS[args.calibration_method], per_channel=args.per_channel, reduce_range=args.reduce_range, calibration_providers=["CPUExecutionProvider"]
+            calibrate_method=ortq.CalibrationMethod.MinMax, per_channel=args.per_channel, reduce_range=args.reduce_range, calibration_providers=["CPUExecutionProvider"]
         )
     else:
         raise ValueError(f"unknown mode {args.mode}")
@@ -177,7 +170,7 @@ def main():
     rows = [("mode", method), ("precision", precision), ("size", f"{before / 2 ** 20:.2f} MB -> {after / 2 ** 20:.2f} MB ({after / before:.2%})")]
 
     if args.mode == "int8_static":
-        rows.append(("calibration", f"{len(paths)} validation images, {args.calibration_method}"))
+        rows.append(("calibration", f"{len(paths)} validation images, minmax"))
 
     if args.mode != "fp16":
         rows += [("per-channel", str(args.per_channel)), ("reduce-range", str(args.reduce_range))]
