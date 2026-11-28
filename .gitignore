@@ -1,0 +1,35 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# uv
+uv.lock
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Datasets
+/data/
+
+# Output
+/runs/
+
+# User Config files
+/configs/user/
+/schedules/
+
+# Web UI
+.nicegui/
+
+# Test output
+test_result*.txt

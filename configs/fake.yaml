@@ -1,0 +1,20 @@
+common:
+  image_size: [320, 320]
+model:
+  backbone: {type: BasicBackbone}
+  neck: {type: BasicNeck}
+  head: {type: BasicHead}
+train:
+  dataset_dir: data/fake
+  transforms:
+  - {type: Mosaic}
+  val_transforms: []
+  batch_size: 10
+  num_workers: 0
+  epochs: 3
+  warmup_epochs: 1
+  freeze_epochs: 1
+  close_mosaic_epochs: 1
+  amp: false
+predict:
+  transforms: []

@@ -1,0 +1,28 @@
+[project]
+name = "mydets"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "torch",
+    "torchvision",
+    "ruamel.yaml",
+    "matplotlib",
+    "numpy",
+    "opencv-python-headless",
+    "faster-coco-eval",
+    "onnx",
+    "onnxruntime",
+    "onnxsim",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132" }
+torchvision = { index = "pytorch-cu132" }
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
