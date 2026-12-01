@@ -1,0 +1,232 @@
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+import json
+import subprocess
+import sys
+
+import psutil
+
+CONFIG = {
+    "processes_dir": "processes",
+    "configs_dir": "configs",
+    "runs_dir": "runs",
+    "schedules_dir": "schedules",
+    "create_time_tolerance": 1,
+    "stop_timeout": 10
+}
+
+
+@dataclass
+class ProcessInfo:
+    """Process with a state file."""
+    name: str
+    running: bool
+    command: list[str]
+    device: str | None
+    owner: str | None
+    started: str
+    console: Path
+
+
+@dataclass
+class TrainInfo:
+    """Training with its state."""
+    name: str
+    state: str
+    device: str | None
+
+
+def is_running(record: dict) -> bool:
+    """Tell whether the process of a state file still runs, which it does not when another process has taken its id."""
+    try:
+        process = psutil.Process(record["pid"])
+
+        # on linux an ended child stays as a zombie until its parent ends
+        return abs(process.create_time() - record["create_time"]) < CONFIG["create_time_tolerance"] and process.status() != psutil.STATUS_ZOMBIE
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return False
+
+
+class Processes:
+    """Python commands started in the background, with a state file of each."""
+
+    def __init__(self) -> None:
+        """Set the directory of <name>.json and <name>.log of each process, created by the first start."""
+        self.root = Path(CONFIG["processes_dir"])
+
+    def start(self, name: str, command: list[str], device: str | None = None, owner: str | None = None) -> None:
+        """Start a python command detached from the terminal, and write its state file.
+
+        Args:
+            name: process name, which names its files.
+            command: arguments of python, such as ["-m", "engine.train", "configs/a.yaml"].
+            device: device that the command runs on, appended as --device. None for a command that needs no device.
+            owner: name of the process that starts this one, such as schedule.night. None when a person starts it.
+        """
+        if name in ("", ".", "..") or Path(name).name != name:
+            raise ValueError(f"invalid name {name!r}, expected a name without a path")
+
+        infos = {info.name: info for info in self.list()}
+
+        if name in infos and infos[name].running:
+            raise ValueError(f"{name} is already running")
+
+        users = [info.name for info in infos.values() if info.running and device and info.device == device]
+
+        if users:
+            raise ValueError(f"{device} is in use by {users[0]}")
+
+        # the child writes at once, and in utf-8 also on windows
+        arguments = [sys.executable, "-u", "-X", "utf8", *command, *(["--device", device] if device else [])]
+        detach = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
+        self.root.mkdir(parents=True, exist_ok=True)
+
+        with (self.root / f"{name}.log").open("ab") as console:
+            process = subprocess.Popen(arguments, stdin=subprocess.DEVNULL, stdout=console, stderr=subprocess.STDOUT, **detach)
+
+        record = {
+            "command": command,
+            "device": device,
+            "owner": owner,
+            "pid": process.pid,
+            "create_time": psutil.Process(process.pid).create_time(),
+            "started": datetime.now().astimezone().isoformat(timespec="seconds")
+        }
+
+        # written in one step, so that a reader never sees half of it
+        temp = self.root / f"{name}.tmp"
+        temp.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        temp.replace(self.root / f"{name}.json")
+
+    def stop(self, name: str) -> None:
+        """Stop a process if it runs, and delete its state file.
+
+        Args:
+            name: process name.
+        """
+        path = self.root / f"{name}.json"
+
+        if Path(name).name != name or not path.exists():
+            raise ValueError(f"no process {name}")
+
+        record = json.loads(path.read_text(encoding="utf-8"))
+
+        if is_running(record):
+            process = psutil.Process(record["pid"])
+            process.terminate()
+            _, alive = psutil.wait_procs([process], timeout=CONFIG["stop_timeout"])
+
+            for process in alive:
+                process.kill()
+
+        path.unlink()
+
+    def list(self) -> list[ProcessInfo]:
+        """List the processes with a state file, by name."""
+        if not self.root.exists():
+            return []
+
+        infos = []
+
+        for path in sorted(self.root.glob("*.json")):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            infos.append(ProcessInfo(path.stem, is_running(record), record["command"], record["device"], record["owner"], record["started"], path.with_suffix(".log")))
+
+        return infos
+
+
+class Devices:
+    """Devices and the processes that use them."""
+
+    def __init__(self) -> None:
+        """Set the processes whose devices are in use while they run."""
+        self.processes = Processes()
+
+    def busy(self) -> dict[str, str]:
+        """Map the devices that running processes use to the name of the process."""
+        return {info.device: info.name for info in self.processes.list() if info.running and info.device}
+
+    def available(self) -> list[str]:
+        """List the devices of this machine that no running process uses, such as cuda:0 or cpu."""
+        # torch is imported only here, since it is slow to import
+        from engine.common.device import Device
+
+        busy = self.busy()
+        return [name for name, _ in Device.list_devices() if name not in busy]
+
+
+class Trainings:
+    """Trainings of the configs, as processes named after them."""
+
+    def __init__(self) -> None:
+        """Set the processes that the trainings run as, the directory of the configs and the directory of their outputs."""
+        self.processes = Processes()
+        self.configs_dir = Path(CONFIG["configs_dir"])
+        self.runs_dir = Path(CONFIG["runs_dir"])
+
+    def start(self, name: str, device: str | None = None, owner: str | None = None) -> None:
+        """Start the training of a config, which resumes from its last.pt when there is one.
+
+        Args:
+            name: config name.
+            device: device to train on. None for the default of the engine.
+            owner: name of the process that starts the training, such as schedule.night. None when a person starts it.
+        """
+        config = self.configs_dir / f"{name}.yaml"
+
+        if Path(name).name != name or not config.exists():
+            raise ValueError(f"no config {name} in {self.configs_dir}")
+
+        # a trained config is not changed, so a new training needs a new config
+        if self.state(name) == "done":
+            raise ValueError(f"{name} is already done")
+
+        self.processes.start(name, ["-m", "engine.train", str(config), "--runs-dir", str(self.runs_dir)], device, owner)
+
+    def stop(self, name: str) -> None:
+        """Stop a training, which keeps its last.pt to resume from, refusing one that a running schedule started.
+
+        Args:
+            name: config name.
+        """
+        infos = {info.name: info for info in self.processes.list()}
+        info = infos.get(name)
+
+        if info and info.running and info.owner in infos and infos[info.owner].running:
+            raise ValueError(f"{name} belongs to {info.owner}, stop the schedule instead")
+
+        self.processes.stop(name)
+
+    def state(self, name: str) -> str:
+        """Judge the state of a training from its state file and its output.
+
+        Args:
+            name: config name.
+
+        Returns:
+            training, done, failed when it ended by itself without a result, stopped when it has a last.pt, or new.
+        """
+        info = next((i for i in self.processes.list() if i.name == name), None)
+        run_dir = self.runs_dir / name
+
+        if info and info.running:
+            return "training"
+
+        if (run_dir / "result.json").exists():
+            return "done"
+
+        # only stop deletes a state file, so one left behind means the training ended by itself
+        if info:
+            return "failed"
+
+        return "stopped" if (run_dir / "last.pt").exists() else "new"
+
+    def list(self) -> list[TrainInfo]:
+        """List the trainings with their state, by name: the ones in the runs directory and the ones started that have no output yet."""
+        infos = [info for info in self.processes.list() if info.command[:2] == ["-m", "engine.train"]]
+        run_names = [path.name for path in self.runs_dir.iterdir() if path.is_dir()] if self.runs_dir.exists() else []
+        names = sorted(set(run_names) | {info.name for info in infos})
+        devices = {info.name: info.device for info in infos}
+
+        return [TrainInfo(name, self.state(name), devices.get(name)) for name in names]

@@ -27,6 +27,7 @@ uv.lock
 # User Config files
 /configs/user/
 /schedules/
+/processes/
 
 # Web UI
 .nicegui/

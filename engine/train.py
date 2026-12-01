@@ -55,15 +55,16 @@ def create_loaders(common: CommonSettings, settings: TrainSettings, device: Devi
 def main():
     """Train a detector from a config file.
 
-    The outputs and copies of the config and the class names are saved in runs/<config name>/, and an existing last.pt there is resumed.
+    The outputs and copies of the config and the class names are saved in <runs dir>/<config name>/, and an existing last.pt there is resumed.
 
-    Usage: uv run python -m engine.train configs/<config>.yaml [--device cuda:1] [--debug]
+    Usage: uv run python -m engine.train configs/<config>.yaml [--device cuda:1] [--debug] [--runs-dir runs]
     """
     # read the arguments
     parser = argparse.ArgumentParser(description="Train a detector from a config file.")
     parser.add_argument("config", type=Path, help="config file, such as configs/<config>.yaml")
     parser.add_argument("--device", help="torch device such as cuda:1 or cpu, the first gpu when available by default")
     parser.add_argument("--debug", action="store_true", help="show where a NaN first occurs, which is much slower")
+    parser.add_argument("--runs-dir", type=Path, default=Path("runs"), help="directory to save <config name>/ in, runs by default")
     args = parser.parse_args()
 
     if args.debug:
@@ -72,7 +73,7 @@ def main():
     reader = Reader(args.config)
     common = reader.settings(CommonSettings, "common")
     settings = reader.settings(TrainSettings, "train")
-    output = OutputDirectory(Path("runs") / args.config.stem)
+    output = OutputDirectory(args.runs_dir / args.config.stem)
     dataset_dir = Path(settings.dataset_dir)
     names = (dataset_dir / "names.txt").read_text().splitlines()
 
