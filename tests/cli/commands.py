@@ -8,9 +8,9 @@ import sys
 import tempfile
 
 from cli import commands
-from supervisor.process import Trainings
+from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings
 from tests.engine.fake_dataset import CONFIG as FAKE_CONFIG, make_dataset
-from tests.supervisor.process import CONFIG as TEST_CONFIG, clean_up, wait_for, write_config
+from tests.supervisor.process import CONFIG as TEST_CONFIG, clean_up, info, read_console, wait_for, write_config
 
 
 def capture(call: Callable[[], None]) -> str:
@@ -64,6 +64,21 @@ def run_tests(tmp_dir: Path) -> None:
     assert "Saved:" in log and Trainings().state(a) == "done"
     print(f"log of {a}: {len(log.splitlines())} lines, ending with {log.splitlines()[-1]!r}")
 
+    # the entry points of the engine on the finished training, as processes
+    images_dir = tmp_dir / "data" / "val" / "images"
+    image = next(images_dir.iterdir())
+    run_dir = Path(PROCESS_CONFIG["runs_dir"]) / a
+    assert "best map50_95" in capture(lambda: commands.report(a))
+    capture(lambda: commands.predict(a, str(images_dir), num_images=2, device="cpu"))
+    assert list((run_dir / "predict").iterdir()) and info(f"predict.{a}").device == "cpu"
+    capture(lambda: commands.export_onnx(a, weights=["best_map.pt"]))
+    onnx_path = next((run_dir / "export").glob("*.onnx"))
+    capture(lambda: commands.verify_onnx(a, str(onnx_path), str(image)))
+    capture(lambda: commands.quantize_onnx(a, str(onnx_path), mode="fp16"))
+    output = capture(lambda: commands.run_onnx(a, str(onnx_path), str(image)))
+    assert "Traceback" not in "".join(read_console(f"{kind}.{a}") for kind in ["report", "predict", "onnx"])
+    print(f"engine: report, predict, onnx export, verify, quantize and inference ran, the inference printed {len(output.splitlines())} lines")
+
     # the progress of a running training, and stop
     capture(lambda: commands.start_training(long, "cpu"))
     wait_for(lambda: f"{long}" in capture(commands.list_trainings) and "epoch" in capture(commands.list_trainings))
@@ -86,7 +101,7 @@ def run_tests(tmp_dir: Path) -> None:
     assert capture(lambda: commands.stop_schedule(schedule)) == f"Stopped: {schedule}\n"
 
     # refused requests raise ValueError, and the command line prints only the message
-    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none")]:
+    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none")]:
         try:
             call()
             raise AssertionError("a wrong request was accepted")

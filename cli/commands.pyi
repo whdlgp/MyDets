@@ -26,7 +26,7 @@ def show_log(name: str) -> None:
     """Print the output of a process, and keep printing what it writes until it ends.
 
     Args:
-        name: process name, such as a config name for a training or schedule.<name> for a schedule.
+        name: process name, such as a config name for a training, schedule.<name> for a schedule or predict.<name> for a prediction.
     """
     ...
 
@@ -67,4 +67,77 @@ def list_schedules() -> None:
 
 def list_devices() -> None:
     """Print the devices of this machine and the process that uses each."""
+    ...
+
+
+def predict(name: str, input_path: str, weights: list[str] | None = ..., num_images: int | None = ..., seed: int | None = ..., device: str | None = ...) -> None:
+    """Draw the detections of a finished training with engine.predict, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+        input_path: image, or folder to pick random images from.
+        weights: weights to draw with. None for the default of the engine.
+        num_images: number of random images in the grid. None for the default of the engine.
+        seed: seed of the random images. None for the default of the engine.
+        device: device to run on, refused while another process uses it. None for the default of the engine.
+    """
+    ...
+
+
+def report(name: str) -> None:
+    """Summarize a training with engine.report, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+    """
+    ...
+
+
+def export_onnx(name: str, weights: list[str] | None = ..., image_size: list[int] | None = ..., dynamic: bool = ..., opset: int | None = ..., simplify: bool = ...) -> None:
+    """Export the best models of a training to onnx with engine.onnx export, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+        weights: weights to export. None for the default of the engine.
+        image_size: fixed input size as (width, height). None for the image_size of the config.
+        dynamic: whether the batch size and the input size are dynamic. Defaults to False.
+        opset: onnx opset version. None for the default of the engine.
+        simplify: whether to simplify the graph with onnxsim. Defaults to False.
+    """
+    ...
+
+
+def verify_onnx(name: str, onnx_path: str, image_path: str, visualize: bool = ...) -> None:
+    """Compare an onnx model with its torch model with engine.onnx verify, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+        onnx_path: onnx file of export_onnx.
+        image_path: image to compare on.
+        visualize: whether to show the drawn comparison in a window. Defaults to False.
+    """
+    ...
+
+
+def quantize_onnx(name: str, onnx_path: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
+    """Quantize an onnx model with engine.onnx quantize, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+        onnx_path: onnx file of export_onnx.
+        mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
+        per_channel: whether to quantize the weights per channel. Defaults to False.
+        reduce_range: whether to use the reduced quantization range. Defaults to False.
+    """
+    ...
+
+
+def run_onnx(name: str, onnx_path: str, image_path: str) -> None:
+    """Detect the objects of an image with an onnx model with engine.onnx inference, and print its output until it ends.
+
+    Args:
+        name: config name of the training.
+        onnx_path: onnx file of export_onnx.
+        image_path: image to detect the objects of.
+    """
     ...
