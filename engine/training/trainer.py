@@ -113,6 +113,7 @@ class Trainer:
                     self.record()
                     self.state = State.TRAIN if self.epoch < self.epochs else State.DONE
 
+        self.recorder.state("DONE", {"epoch": self.epoch, "epochs": self.epochs})
         self.recorder.finish()
 
     def prepare(self) -> None:

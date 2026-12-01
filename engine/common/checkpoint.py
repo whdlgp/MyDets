@@ -1,4 +1,6 @@
+from contextlib import suppress
 from pathlib import Path
+import time
 
 import torch
 from torch import Tensor, nn
@@ -21,7 +23,17 @@ class Checkpoint:
         Args:
             value: tensor, or dicts, lists and tuples of tensors and other values.
         """
-        torch.save(move_to_cpu(value), self.path)
+        temp = self.path.with_suffix(self.path.suffix + ".tmp")
+        torch.save(move_to_cpu(value), temp)
+
+        # another process may hold the file for a moment, such as one loading it
+        for _ in range(9):
+            with suppress(PermissionError):
+                temp.replace(self.path)
+                return
+            time.sleep(0.1)
+
+        temp.replace(self.path)
 
     def load(self, weights_only: bool = True) -> object:
         """Load weights or a checkpoint on the cpu, also files that earlier versions saved with gpu tensors.
