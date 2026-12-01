@@ -4,7 +4,7 @@ import re
 import tempfile
 
 CONFIG = {
-    "packages": ["engine", "supervisor"]
+    "packages": ["engine", "supervisor", "cli"]
 }
 
 
@@ -116,9 +116,9 @@ def check_defaults(source_path: Path) -> tuple[int, list[str]]:
 def main():
     """Check every .pyi against its .py and the defaults stated in the docstrings of every .py.
 
-    Usage: uv run python -m tests.engine.stubs
+    Usage: uv run python -m tests.stubs
     """
-    root = Path(__file__).resolve().parent.parent.parent
+    root = Path(__file__).resolve().parent.parent
     sources = sorted(path for package in CONFIG["packages"] if (root / package).exists() for path in (root / package).rglob("*.py"))
     failed = []
 

@@ -1,0 +1,102 @@
+from contextlib import redirect_stdout
+from pathlib import Path
+from typing import Callable
+import io
+import re
+import subprocess
+import sys
+import tempfile
+
+from cli import commands
+from supervisor.process import Trainings
+from tests.engine.fake_dataset import CONFIG as FAKE_CONFIG, make_dataset
+from tests.supervisor.process import CONFIG as TEST_CONFIG, clean_up, wait_for, write_config
+
+
+def capture(call: Callable[[], None]) -> str:
+    """Run a command and return what it printed."""
+    output = io.StringIO()
+
+    with redirect_stdout(output):
+        call()
+
+    return output.getvalue()
+
+
+def main():
+    """Run every command with real trainings on the cpu, and delete what they made.
+
+    Usage: uv run python -m tests.cli.commands
+    """
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            FAKE_CONFIG["images"] = TEST_CONFIG["images"]
+            make_dataset(Path(tmp) / "data")
+            run_tests(Path(tmp))
+    finally:
+        clean_up()
+
+    print("\nok")
+
+
+def run_tests(tmp_dir: Path) -> None:
+    """Run the commands in order.
+
+    Args:
+        tmp_dir: temporary directory with the dataset.
+    """
+    prefix = TEST_CONFIG["prefix"]
+    a, b, long = f"{prefix}_a", f"{prefix}_b", f"{prefix}_long"
+    write_config(a, tmp_dir / "data", 1)
+    write_config(b, tmp_dir / "data", 1)
+    write_config(long, tmp_dir / "data", 50)
+
+    # devices
+    output = capture(commands.list_devices)
+    assert re.search(r"cpu\s+free", output)
+    print(output)
+
+    # a training from start to end, with its output followed
+    assert capture(lambda: commands.start_training(a, "cpu")) == f"Started: {a}\n"
+    output = capture(commands.list_trainings)
+    assert a in output and "training" in output
+    log = capture(lambda: commands.show_log(a))
+    assert "Saved:" in log and Trainings().state(a) == "done"
+    print(f"log of {a}: {len(log.splitlines())} lines, ending with {log.splitlines()[-1]!r}")
+
+    # the progress of a running training, and stop
+    capture(lambda: commands.start_training(long, "cpu"))
+    wait_for(lambda: f"{long}" in capture(commands.list_trainings) and "epoch" in capture(commands.list_trainings))
+    output = capture(commands.list_trainings)
+    print(output)
+    assert capture(lambda: commands.stop_training(long)) == f"Stopped: {long}\n"
+    assert Trainings().state(long) in ("stopped", "new")
+
+    # a schedule from save to end
+    schedule = f"{prefix}_night"
+    assert capture(lambda: commands.save_schedule(schedule, ["cpu"], [b])) == f"Saved: {schedule}\n"
+    assert capture(lambda: commands.start_schedule(schedule)) == f"Started: {schedule}\n"
+    log = capture(lambda: commands.show_log(f"schedule.{schedule}"))
+    assert log.splitlines() == [f"{b}: started on cpu", f"{b}: done", "Finished."]
+    output = capture(commands.list_schedules)
+    assert f"{schedule} (stopped)" in output and f"{b}" in output
+    print(output)
+
+    # stop a schedule that ended, which only removes its state file
+    assert capture(lambda: commands.stop_schedule(schedule)) == f"Stopped: {schedule}\n"
+
+    # refused requests raise ValueError, and the command line prints only the message
+    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none")]:
+        try:
+            call()
+            raise AssertionError("a wrong request was accepted")
+        except ValueError as error:
+            print(f"refused: {error}")
+
+    result = subprocess.run([sys.executable, "-m", "cli", "train", "stop", f"{prefix}_none"], capture_output=True, text=True)
+    assert result.returncode == 1 and result.stderr.strip() == f"no process {prefix}_none" and "Traceback" not in result.stderr
+    print(f"command line: exit code {result.returncode}, {result.stderr.strip()!r}")
+
+
+if __name__ == "__main__":
+    main()
