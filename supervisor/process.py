@@ -234,3 +234,106 @@ class Trainings:
         devices = {info.name: info.device for info in infos}
 
         return [TrainInfo(name, self.state(name), devices.get(name)) for name in names]
+
+
+class Predictions:
+    """Predictions of finished trainings with engine.predict, as processes named predict.<name>."""
+
+    def start(self, name: str, input_path: str, weights: list[str] | None = None, num_images: int | None = None, seed: int | None = None, device: str | None = None) -> None:
+        """Start drawing the detections of a training in the background.
+
+        Args:
+            name: config name of the training.
+            input_path: image, or folder to pick random images from.
+            weights: weights to draw with. None for the default of the engine.
+            num_images: number of random images in the grid. None for the default of the engine.
+            seed: seed of the random images. None for the default of the engine.
+            device: device to run on, refused while another process uses it. None for the default of the engine.
+        """
+        options = [*option("--weights", weights), *option("--num-images", num_images), *option("--seed", seed)]
+        Processes().start(f"predict.{name}", ["-m", "engine.predict", run_dir(name), input_path, *options], device)
+
+
+class Reports:
+    """Reports of trainings with engine.report, as processes named report.<name>."""
+
+    def start(self, name: str) -> None:
+        """Start summarizing a training in the background.
+
+        Args:
+            name: config name of the training.
+        """
+        Processes().start(f"report.{name}", ["-m", "engine.report", run_dir(name)])
+
+
+class Exports:
+    """Onnx export, verify, quantize and inference of trainings with engine.onnx, as processes named onnx.<name>."""
+
+    def export(self, name: str, weights: list[str] | None = None, image_size: list[int] | None = None, dynamic: bool = False, opset: int | None = None, simplify: bool = False) -> None:
+        """Start exporting the best models of a training to onnx in the background.
+
+        Args:
+            name: config name of the training.
+            weights: weights to export. None for the default of the engine.
+            image_size: fixed input size as (width, height). None for the image_size of the config.
+            dynamic: whether the batch size and the input size are dynamic. Defaults to False.
+            opset: onnx opset version. None for the default of the engine.
+            simplify: whether to simplify the graph with onnxsim. Defaults to False.
+        """
+        options = [*option("--weights", weights), *option("--image-size", image_size), *option("--dynamic", dynamic), *option("--opset", opset), *option("--simplify", simplify)]
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "export", run_dir(name), *options])
+
+    def verify(self, name: str, onnx_path: str, image_path: str, visualize: bool = False) -> None:
+        """Start comparing an onnx model with its torch model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            image_path: image to compare on.
+            visualize: whether to show the drawn comparison in a window. Defaults to False.
+        """
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "verify", run_dir(name), onnx_path, image_path, *option("--visualize", visualize)])
+
+    def quantize(self, name: str, onnx_path: str, mode: str | None = None, per_channel: bool = False, reduce_range: bool = False) -> None:
+        """Start quantizing an onnx model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
+            per_channel: whether to quantize the weights per channel. Defaults to False.
+            reduce_range: whether to use the reduced quantization range. Defaults to False.
+        """
+        options = [*option("--mode", mode), *option("--per-channel", per_channel), *option("--reduce-range", reduce_range)]
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "quantize", run_dir(name), onnx_path, *options])
+
+    def run(self, name: str, onnx_path: str, image_path: str) -> None:
+        """Start detecting the objects of an image with an onnx model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            image_path: image to detect the objects of.
+        """
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "inference", run_dir(name), onnx_path, image_path])
+
+
+def run_dir(name: str) -> str:
+    """Return the output directory of a training, refusing a training without one."""
+    path = Path(CONFIG["runs_dir"]) / name
+
+    if Path(name).name != name or not path.is_dir():
+        raise ValueError(f"no training {name} in {CONFIG['runs_dir']}")
+
+    return str(path)
+
+
+def option(flag: str, value: object) -> list[str]:
+    """Return a command line option, empty when the value is not given or False, only the flag when it is True."""
+    if value is None or value is False:
+        return []
+
+    if value is True:
+        return [flag]
+
+    return [flag, *map(str, value)] if isinstance(value, list) else [flag, str(value)]

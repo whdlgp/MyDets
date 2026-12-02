@@ -4,7 +4,7 @@ import json
 import time
 
 from engine.common.tree import Tree
-from supervisor.process import CONFIG as PROCESS_CONFIG, Devices, Processes, Trainings
+from supervisor.process import CONFIG as PROCESS_CONFIG, Devices, Exports, Predictions, Processes, Reports, Trainings
 from supervisor.schedule import Schedules
 
 CONFIG = {
@@ -151,8 +151,7 @@ def predict(name: str, input_path: str, weights: list[str] | None = None, num_im
         seed: seed of the random images. None for the default of the engine.
         device: device to run on, refused while another process uses it. None for the default of the engine.
     """
-    options = [*option("--weights", weights), *option("--num-images", num_images), *option("--seed", seed)]
-    Processes().start(f"predict.{name}", ["-m", "engine.predict", run_dir(name), input_path, *options], device)
+    Predictions().start(name, input_path, weights, num_images, seed, device)
     show_log(f"predict.{name}")
 
 
@@ -162,7 +161,7 @@ def report(name: str) -> None:
     Args:
         name: config name of the training.
     """
-    Processes().start(f"report.{name}", ["-m", "engine.report", run_dir(name)])
+    Reports().start(name)
     show_log(f"report.{name}")
 
 
@@ -177,8 +176,7 @@ def export_onnx(name: str, weights: list[str] | None = None, image_size: list[in
         opset: onnx opset version. None for the default of the engine.
         simplify: whether to simplify the graph with onnxsim. Defaults to False.
     """
-    options = [*option("--weights", weights), *option("--image-size", image_size), *option("--dynamic", dynamic), *option("--opset", opset), *option("--simplify", simplify)]
-    Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "export", run_dir(name), *options])
+    Exports().export(name, weights, image_size, dynamic, opset, simplify)
     show_log(f"onnx.{name}")
 
 
@@ -191,7 +189,7 @@ def verify_onnx(name: str, onnx_path: str, image_path: str, visualize: bool = Fa
         image_path: image to compare on.
         visualize: whether to show the drawn comparison in a window. Defaults to False.
     """
-    Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "verify", run_dir(name), onnx_path, image_path, *option("--visualize", visualize)])
+    Exports().verify(name, onnx_path, image_path, visualize)
     show_log(f"onnx.{name}")
 
 
@@ -205,8 +203,7 @@ def quantize_onnx(name: str, onnx_path: str, mode: str | None = None, per_channe
         per_channel: whether to quantize the weights per channel. Defaults to False.
         reduce_range: whether to use the reduced quantization range. Defaults to False.
     """
-    options = [*option("--mode", mode), *option("--per-channel", per_channel), *option("--reduce-range", reduce_range)]
-    Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "quantize", run_dir(name), onnx_path, *options])
+    Exports().quantize(name, onnx_path, mode, per_channel, reduce_range)
     show_log(f"onnx.{name}")
 
 
@@ -218,27 +215,6 @@ def run_onnx(name: str, onnx_path: str, image_path: str) -> None:
         onnx_path: onnx file of export_onnx.
         image_path: image to detect the objects of.
     """
-    Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "inference", run_dir(name), onnx_path, image_path])
+    Exports().run(name, onnx_path, image_path)
     show_log(f"onnx.{name}")
-
-
-def run_dir(name: str) -> str:
-    """Return the output directory of a training, refusing a training without one."""
-    path = Path(PROCESS_CONFIG["runs_dir"]) / name
-
-    if Path(name).name != name or not path.is_dir():
-        raise ValueError(f"no training {name} in {PROCESS_CONFIG['runs_dir']}")
-
-    return str(path)
-
-
-def option(flag: str, value: object) -> list[str]:
-    """Return a command line option, empty when the value is not given or False, only the flag when it is True."""
-    if value is None or value is False:
-        return []
-
-    if value is True:
-        return [flag]
-
-    return [flag, *map(str, value)] if isinstance(value, list) else [flag, str(value)]
 

@@ -112,3 +112,82 @@ class Trainings:
     def list(self) -> list[TrainInfo]:
         """List the trainings with their state, by name: the ones in the runs directory and the ones started that have no output yet."""
         ...
+
+
+class Predictions:
+    """Predictions of finished trainings with engine.predict, as processes named predict.<name>."""
+
+    def start(self, name: str, input_path: str, weights: list[str] | None = ..., num_images: int | None = ..., seed: int | None = ..., device: str | None = ...) -> None:
+        """Start drawing the detections of a training in the background.
+
+        Args:
+            name: config name of the training.
+            input_path: image, or folder to pick random images from.
+            weights: weights to draw with. None for the default of the engine.
+            num_images: number of random images in the grid. None for the default of the engine.
+            seed: seed of the random images. None for the default of the engine.
+            device: device to run on, refused while another process uses it. None for the default of the engine.
+        """
+        ...
+
+
+class Reports:
+    """Reports of trainings with engine.report, as processes named report.<name>."""
+
+    def start(self, name: str) -> None:
+        """Start summarizing a training in the background.
+
+        Args:
+            name: config name of the training.
+        """
+        ...
+
+
+class Exports:
+    """Onnx export, verify, quantize and inference of trainings with engine.onnx, as processes named onnx.<name>."""
+
+    def export(self, name: str, weights: list[str] | None = ..., image_size: list[int] | None = ..., dynamic: bool = ..., opset: int | None = ..., simplify: bool = ...) -> None:
+        """Start exporting the best models of a training to onnx in the background.
+
+        Args:
+            name: config name of the training.
+            weights: weights to export. None for the default of the engine.
+            image_size: fixed input size as (width, height). None for the image_size of the config.
+            dynamic: whether the batch size and the input size are dynamic. Defaults to False.
+            opset: onnx opset version. None for the default of the engine.
+            simplify: whether to simplify the graph with onnxsim. Defaults to False.
+        """
+        ...
+
+    def verify(self, name: str, onnx_path: str, image_path: str, visualize: bool = ...) -> None:
+        """Start comparing an onnx model with its torch model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            image_path: image to compare on.
+            visualize: whether to show the drawn comparison in a window. Defaults to False.
+        """
+        ...
+
+    def quantize(self, name: str, onnx_path: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
+        """Start quantizing an onnx model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
+            per_channel: whether to quantize the weights per channel. Defaults to False.
+            reduce_range: whether to use the reduced quantization range. Defaults to False.
+        """
+        ...
+
+    def run(self, name: str, onnx_path: str, image_path: str) -> None:
+        """Start detecting the objects of an image with an onnx model in the background.
+
+        Args:
+            name: config name of the training.
+            onnx_path: onnx file of export.
+            image_path: image to detect the objects of.
+        """
+        ...
