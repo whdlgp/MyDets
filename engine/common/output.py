@@ -18,3 +18,8 @@ class OutputDirectory:
         self.best_map = path / "best_map.pt"
         self.predict = path / "predict"
         self.export = path / "export"
+        self.status = path / "status.json"
+        self.log = path / "log.csv"
+        self.result = path / "result.json"
+        self.report = path / "report.txt"
+        self.curve = path / "curve.png"

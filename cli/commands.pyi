@@ -107,24 +107,24 @@ def export_onnx(name: str, weights: list[str] | None = ..., image_size: list[int
     ...
 
 
-def verify_onnx(name: str, onnx_path: str, image_path: str, visualize: bool = ...) -> None:
+def verify_onnx(name: str, onnx_name: str, image_path: str, visualize: bool = ...) -> None:
     """Compare an onnx model with its torch model with engine.onnx verify, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         image_path: image to compare on.
         visualize: whether to show the drawn comparison in a window. Defaults to False.
     """
     ...
 
 
-def quantize_onnx(name: str, onnx_path: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
+def quantize_onnx(name: str, onnx_name: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
     """Quantize an onnx model with engine.onnx quantize, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
         per_channel: whether to quantize the weights per channel. Defaults to False.
         reduce_range: whether to use the reduced quantization range. Defaults to False.
@@ -132,12 +132,12 @@ def quantize_onnx(name: str, onnx_path: str, mode: str | None = ..., per_channel
     ...
 
 
-def run_onnx(name: str, onnx_path: str, image_path: str) -> None:
+def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     """Detect the objects of an image with an onnx model with engine.onnx inference, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         image_path: image to detect the objects of.
     """
     ...

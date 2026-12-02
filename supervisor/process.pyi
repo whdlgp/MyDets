@@ -123,7 +123,7 @@ class Predictions:
         Args:
             name: config name of the training.
             input_path: image, or folder to pick random images from.
-            weights: weights to draw with. None for the default of the engine.
+            weights: weights files of the training to draw with, such as best_map.pt. None for the default of the engine.
             num_images: number of random images in the grid. None for the default of the engine.
             seed: seed of the random images. None for the default of the engine.
             device: device to run on, refused while another process uses it. None for the default of the engine.
@@ -151,7 +151,7 @@ class Exports:
 
         Args:
             name: config name of the training.
-            weights: weights to export. None for the default of the engine.
+            weights: weights files of the training to export, such as best_map.pt. None for the default of the engine.
             image_size: fixed input size as (width, height). None for the image_size of the config.
             dynamic: whether the batch size and the input size are dynamic. Defaults to False.
             opset: onnx opset version. None for the default of the engine.
@@ -159,35 +159,35 @@ class Exports:
         """
         ...
 
-    def verify(self, name: str, onnx_path: str, image_path: str, visualize: bool = ...) -> None:
+    def verify(self, name: str, onnx_name: str, image_path: str, visualize: bool = ...) -> None:
         """Start comparing an onnx model with its torch model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             image_path: image to compare on.
             visualize: whether to show the drawn comparison in a window. Defaults to False.
         """
         ...
 
-    def quantize(self, name: str, onnx_path: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
+    def quantize(self, name: str, onnx_name: str, mode: str | None = ..., per_channel: bool = ..., reduce_range: bool = ...) -> None:
         """Start quantizing an onnx model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
             per_channel: whether to quantize the weights per channel. Defaults to False.
             reduce_range: whether to use the reduced quantization range. Defaults to False.
         """
         ...
 
-    def run(self, name: str, onnx_path: str, image_path: str) -> None:
+    def run(self, name: str, onnx_name: str, image_path: str) -> None:
         """Start detecting the objects of an image with an onnx model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             image_path: image to detect the objects of.
         """
         ...

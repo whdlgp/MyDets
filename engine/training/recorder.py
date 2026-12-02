@@ -6,6 +6,8 @@ import math
 
 from matplotlib.figure import Figure
 
+from engine.common.output import OutputDirectory
+
 from .structures import EpochRecord
 
 
@@ -18,8 +20,8 @@ class Recorder:
         Args:
             directory: output directory to save the files in, whose log.csv is continued when it already has one.
         """
-        self.directory = Path(directory)
-        self.history = load_log(self.directory / "log.csv")
+        self.output = OutputDirectory(Path(directory))
+        self.history = load_log(self.output.log)
         self.rebuild_best()
 
         # the epochs of this run start after the ones of the log.csv, and the time left is estimated from them
@@ -33,7 +35,7 @@ class Recorder:
             name: name of the state of the trainer, such as "TRAIN".
             values: values to show in that state, such as the epoch, step and loss of the TRAIN state.
         """
-        path = self.directory / "status.json"
+        path = self.output.status
         temp = path.with_suffix(".tmp")
         temp.write_text(json.dumps({"state": name, "values": values}), encoding="utf-8")
 
@@ -95,7 +97,7 @@ class Recorder:
     def finish(self) -> None:
         """Save the records of the two bests when the training is over."""
         result = {f"best_{name}": flatten(next(record for record in self.history if record.epoch == best["epoch"])) for name, best in self.best.items()}
-        (self.directory / "result.json").write_text(json.dumps(result, indent=2))
+        self.output.result.write_text(json.dumps(result, indent=2))
 
     def rebuild_best(self) -> None:
         """Set the bests from the history."""
@@ -123,7 +125,7 @@ class Recorder:
         """Save the records of the epochs (log.csv)."""
         rows = [flatten(record) for record in self.history]
 
-        path = self.directory / "log.csv"
+        path = self.output.log
         temp = path.with_suffix(".tmp")
 
         with open(temp, "w", newline="") as f:
@@ -154,7 +156,7 @@ class Recorder:
             ax.set_ylabel(label)
             ax.legend()
 
-        fig.savefig(self.directory / "curve.png", dpi=120, bbox_inches="tight")
+        fig.savefig(self.output.curve, dpi=120, bbox_inches="tight")
 
 
 def flatten(record: EpochRecord) -> dict[str, float]:

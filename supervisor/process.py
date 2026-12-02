@@ -7,6 +7,8 @@ import sys
 
 import psutil
 
+from engine.common.output import OutputDirectory
+
 CONFIG = {
     "processes_dir": "processes",
     "configs_dir": "configs",
@@ -212,19 +214,19 @@ class Trainings:
             training, done, failed when it ended by itself without a result, stopped when it has a last.pt, or new.
         """
         info = next((i for i in self.processes.list() if i.name == name), None)
-        run_dir = self.runs_dir / name
+        output = OutputDirectory(self.runs_dir / name)
 
         if info and info.running:
             return "training"
 
-        if (run_dir / "result.json").exists():
+        if output.result.exists():
             return "done"
 
         # only stop deletes a state file, so one left behind means the training ended by itself
         if info:
             return "failed"
 
-        return "stopped" if (run_dir / "last.pt").exists() else "new"
+        return "stopped" if output.last.exists() else "new"
 
     def list(self) -> list[TrainInfo]:
         """List the trainings with their state, by name: the ones in the runs directory and the ones started that have no output yet."""
@@ -245,13 +247,15 @@ class Predictions:
         Args:
             name: config name of the training.
             input_path: image, or folder to pick random images from.
-            weights: weights to draw with. None for the default of the engine.
+            weights: weights files of the training to draw with, such as best_map.pt. None for the default of the engine.
             num_images: number of random images in the grid. None for the default of the engine.
             seed: seed of the random images. None for the default of the engine.
             device: device to run on, refused while another process uses it. None for the default of the engine.
         """
+        output = find_output(name)
+        check_files(output.path, weights or [])
         options = [*option("--weights", weights), *option("--num-images", num_images), *option("--seed", seed)]
-        Processes().start(f"predict.{name}", ["-m", "engine.predict", run_dir(name), input_path, *options], device)
+        Processes().start(f"predict.{name}", ["-m", "engine.predict", str(output.path), input_path, *options], device)
 
 
 class Reports:
@@ -263,7 +267,7 @@ class Reports:
         Args:
             name: config name of the training.
         """
-        Processes().start(f"report.{name}", ["-m", "engine.report", run_dir(name)])
+        Processes().start(f"report.{name}", ["-m", "engine.report", str(find_output(name).path)])
 
 
 class Exports:
@@ -274,58 +278,76 @@ class Exports:
 
         Args:
             name: config name of the training.
-            weights: weights to export. None for the default of the engine.
+            weights: weights files of the training to export, such as best_map.pt. None for the default of the engine.
             image_size: fixed input size as (width, height). None for the image_size of the config.
             dynamic: whether the batch size and the input size are dynamic. Defaults to False.
             opset: onnx opset version. None for the default of the engine.
             simplify: whether to simplify the graph with onnxsim. Defaults to False.
         """
+        output = find_output(name)
+        check_files(output.path, weights or [])
         options = [*option("--weights", weights), *option("--image-size", image_size), *option("--dynamic", dynamic), *option("--opset", opset), *option("--simplify", simplify)]
-        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "export", run_dir(name), *options])
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "export", str(output.path), *options])
 
-    def verify(self, name: str, onnx_path: str, image_path: str, visualize: bool = False) -> None:
+    def verify(self, name: str, onnx_name: str, image_path: str, visualize: bool = False) -> None:
         """Start comparing an onnx model with its torch model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             image_path: image to compare on.
             visualize: whether to show the drawn comparison in a window. Defaults to False.
         """
-        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "verify", run_dir(name), onnx_path, image_path, *option("--visualize", visualize)])
+        output = find_output(name)
+        check_files(output.export, [onnx_name])
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "verify", str(output.path), str(output.export / onnx_name), image_path, *option("--visualize", visualize)])
 
-    def quantize(self, name: str, onnx_path: str, mode: str | None = None, per_channel: bool = False, reduce_range: bool = False) -> None:
+    def quantize(self, name: str, onnx_name: str, mode: str | None = None, per_channel: bool = False, reduce_range: bool = False) -> None:
         """Start quantizing an onnx model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
             per_channel: whether to quantize the weights per channel. Defaults to False.
             reduce_range: whether to use the reduced quantization range. Defaults to False.
         """
         options = [*option("--mode", mode), *option("--per-channel", per_channel), *option("--reduce-range", reduce_range)]
-        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "quantize", run_dir(name), onnx_path, *options])
+        output = find_output(name)
+        check_files(output.export, [onnx_name])
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "quantize", str(output.path), str(output.export / onnx_name), *options])
 
-    def run(self, name: str, onnx_path: str, image_path: str) -> None:
+    def run(self, name: str, onnx_name: str, image_path: str) -> None:
         """Start detecting the objects of an image with an onnx model in the background.
 
         Args:
             name: config name of the training.
-            onnx_path: onnx file of export.
+            onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
             image_path: image to detect the objects of.
         """
-        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "inference", run_dir(name), onnx_path, image_path])
+        output = find_output(name)
+        check_files(output.export, [onnx_name])
+        Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "inference", str(output.path), str(output.export / onnx_name), image_path])
 
 
-def run_dir(name: str) -> str:
+def find_output(name: str) -> OutputDirectory:
     """Return the output directory of a training, refusing a training without one."""
-    path = Path(CONFIG["runs_dir"]) / name
+    output = OutputDirectory(Path(CONFIG["runs_dir"]) / name)
 
-    if Path(name).name != name or not path.is_dir():
+    if Path(name).name != name or not output.path.is_dir():
         raise ValueError(f"no training {name} in {CONFIG['runs_dir']}")
 
-    return str(path)
+    return output
+
+
+def check_files(folder: Path, names: list[str]) -> None:
+    """Refuse file names that are paths or that are not in a folder, such as weights or onnx files of a training."""
+    for name in names:
+        if Path(name).name != name:
+            raise ValueError(f"invalid name {name!r}, expected a file name in {folder}")
+
+        if not (folder / name).is_file():
+            raise ValueError(f"no {name} in {folder}")
 
 
 def option(flag: str, value: object) -> list[str]:

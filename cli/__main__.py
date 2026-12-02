@@ -50,18 +50,18 @@ def main():
     export.add_argument("--simplify", action="store_true", help="simplify the graph with onnxsim")
     verify = onnx.add_parser("verify", help="compare an onnx model with its torch model")
     verify.add_argument("name", help="config name of the training")
-    verify.add_argument("onnx_path", help="onnx file of the export command")
+    verify.add_argument("onnx_name", help="onnx file in the export folder of the training, such as best_map_320x320.onnx")
     verify.add_argument("image_path", help="image to compare on")
     verify.add_argument("--visualize", action="store_true", help="show the drawn comparison in a window")
     quantize = onnx.add_parser("quantize", help="convert an onnx model to fp16 or int8")
     quantize.add_argument("name", help="config name of the training")
-    quantize.add_argument("onnx_path", help="onnx file of the export command")
+    quantize.add_argument("onnx_name", help="onnx file in the export folder of the training, such as best_map_320x320.onnx")
     quantize.add_argument("--mode", choices=["fp16", "int8_static", "int8_dynamic"], help="fp16, int8_static or int8_dynamic")
     quantize.add_argument("--per-channel", action="store_true", help="quantize the weights per channel")
     quantize.add_argument("--reduce-range", action="store_true", help="use the reduced quantization range")
     inference = onnx.add_parser("inference", help="detect the objects of an image with an onnx model")
     inference.add_argument("name", help="config name of the training")
-    inference.add_argument("onnx_path", help="onnx file of the export command")
+    inference.add_argument("onnx_name", help="onnx file in the export folder of the training, such as best_map_320x320.onnx")
     inference.add_argument("image_path", help="image to detect the objects of")
     args = parser.parse_args()
 
@@ -79,9 +79,9 @@ def main():
         ("predict", None): lambda: commands.predict(args.name, args.input_path, args.weights, args.num_images, args.seed, args.device),
         ("report", None): lambda: commands.report(args.name),
         ("onnx", "export"): lambda: commands.export_onnx(args.name, args.weights, args.image_size, args.dynamic, args.opset, args.simplify),
-        ("onnx", "verify"): lambda: commands.verify_onnx(args.name, args.onnx_path, args.image_path, args.visualize),
-        ("onnx", "quantize"): lambda: commands.quantize_onnx(args.name, args.onnx_path, args.mode, args.per_channel, args.reduce_range),
-        ("onnx", "inference"): lambda: commands.run_onnx(args.name, args.onnx_path, args.image_path)
+        ("onnx", "verify"): lambda: commands.verify_onnx(args.name, args.onnx_name, args.image_path, args.visualize),
+        ("onnx", "quantize"): lambda: commands.quantize_onnx(args.name, args.onnx_name, args.mode, args.per_channel, args.reduce_range),
+        ("onnx", "inference"): lambda: commands.run_onnx(args.name, args.onnx_name, args.image_path)
     }
 
     # a refused request is shown as its message, without a traceback

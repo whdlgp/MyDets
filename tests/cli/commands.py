@@ -73,9 +73,9 @@ def run_tests(tmp_dir: Path) -> None:
     assert list((run_dir / "predict").iterdir()) and info(f"predict.{a}").device == "cpu"
     capture(lambda: commands.export_onnx(a, weights=["best_map.pt"]))
     onnx_path = next((run_dir / "export").glob("*.onnx"))
-    capture(lambda: commands.verify_onnx(a, str(onnx_path), str(image)))
-    capture(lambda: commands.quantize_onnx(a, str(onnx_path), mode="fp16"))
-    output = capture(lambda: commands.run_onnx(a, str(onnx_path), str(image)))
+    capture(lambda: commands.verify_onnx(a, onnx_path.name, str(image)))
+    capture(lambda: commands.quantize_onnx(a, onnx_path.name, mode="fp16"))
+    output = capture(lambda: commands.run_onnx(a, onnx_path.name, str(image)))
     assert "Traceback" not in "".join(read_console(f"{kind}.{a}") for kind in ["report", "predict", "onnx"])
     print(f"engine: report, predict, onnx export, verify, quantize and inference ran, the inference printed {len(output.splitlines())} lines")
 
@@ -101,7 +101,7 @@ def run_tests(tmp_dir: Path) -> None:
     assert capture(lambda: commands.stop_schedule(schedule)) == f"Stopped: {schedule}\n"
 
     # refused requests raise ValueError, and the command line prints only the message
-    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none")]:
+    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none"), lambda: commands.run_onnx(a, "none.onnx", str(image)), lambda: commands.run_onnx(a, str(onnx_path), str(image)), lambda: commands.export_onnx(a, weights=["none.pt"])]:
         try:
             call()
             raise AssertionError("a wrong request was accepted")

@@ -12,6 +12,11 @@ class OutputDirectory:
     best_map: Path
     predict: Path
     export: Path
+    status: Path
+    log: Path
+    result: Path
+    report: Path
+    curve: Path
 
     def __init__(self, path: Path) -> None:
         """Initialize the paths.

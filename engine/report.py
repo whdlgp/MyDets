@@ -61,9 +61,9 @@ def main():
     args = parser.parse_args()
 
     output = OutputDirectory(args.output_dir)
-    log_path = output.path / "log.csv"
-    result_path = output.path / "result.json"
-    report_path = output.path / "report.txt"
+    log_path = output.log
+    result_path = output.result
+    report_path = output.report
     missing = [path.name for path in [output.config, output.names, log_path, result_path] if not path.exists()]
 
     if missing:

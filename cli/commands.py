@@ -3,6 +3,7 @@ import codecs
 import json
 import time
 
+from engine.common.output import OutputDirectory
 from engine.common.tree import Tree
 from supervisor.process import CONFIG as PROCESS_CONFIG, Devices, Exports, Predictions, Processes, Reports, Trainings
 from supervisor.schedule import Schedules
@@ -44,7 +45,7 @@ def list_trainings() -> None:
     sections = []
 
     for info in infos:
-        status_path = Path(PROCESS_CONFIG["runs_dir"]) / info.name / "status.json"
+        status_path = OutputDirectory(Path(PROCESS_CONFIG["runs_dir"]) / info.name).status
         status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else None
         rows = [("state", info.state), ("device", info.device or "-")]
 
@@ -180,41 +181,41 @@ def export_onnx(name: str, weights: list[str] | None = None, image_size: list[in
     show_log(f"onnx.{name}")
 
 
-def verify_onnx(name: str, onnx_path: str, image_path: str, visualize: bool = False) -> None:
+def verify_onnx(name: str, onnx_name: str, image_path: str, visualize: bool = False) -> None:
     """Compare an onnx model with its torch model with engine.onnx verify, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         image_path: image to compare on.
         visualize: whether to show the drawn comparison in a window. Defaults to False.
     """
-    Exports().verify(name, onnx_path, image_path, visualize)
+    Exports().verify(name, onnx_name, image_path, visualize)
     show_log(f"onnx.{name}")
 
 
-def quantize_onnx(name: str, onnx_path: str, mode: str | None = None, per_channel: bool = False, reduce_range: bool = False) -> None:
+def quantize_onnx(name: str, onnx_name: str, mode: str | None = None, per_channel: bool = False, reduce_range: bool = False) -> None:
     """Quantize an onnx model with engine.onnx quantize, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         mode: fp16, int8_static or int8_dynamic. None for the default of the engine.
         per_channel: whether to quantize the weights per channel. Defaults to False.
         reduce_range: whether to use the reduced quantization range. Defaults to False.
     """
-    Exports().quantize(name, onnx_path, mode, per_channel, reduce_range)
+    Exports().quantize(name, onnx_name, mode, per_channel, reduce_range)
     show_log(f"onnx.{name}")
 
 
-def run_onnx(name: str, onnx_path: str, image_path: str) -> None:
+def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     """Detect the objects of an image with an onnx model with engine.onnx inference, and print its output until it ends.
 
     Args:
         name: config name of the training.
-        onnx_path: onnx file of export_onnx.
+        onnx_name: onnx file in the export folder of the training, such as best_map_320x320.onnx.
         image_path: image to detect the objects of.
     """
-    Exports().run(name, onnx_path, image_path)
+    Exports().run(name, onnx_name, image_path)
     show_log(f"onnx.{name}")
 
