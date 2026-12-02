@@ -3,7 +3,7 @@ import re
 
 from ruamel.yaml import YAML, YAMLError
 
-from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings
+from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings, find_config
 from webui.common.schema import CONFIG as SCHEMA_CONFIG, Schema
 
 CONFIG = {
@@ -11,29 +11,20 @@ CONFIG = {
 }
 
 
-def config_path(name: str) -> Path:
-    """Return the file of a config."""
-    return Path(PROCESS_CONFIG["configs_dir"]) / f"{name}.yaml"
-
-
 def list_configs() -> list[str]:
-    """List the config names, by name."""
-    return sorted(path.stem for path in Path(PROCESS_CONFIG["configs_dir"]).glob("*.yaml"))
+    """List the names of the presets and the user configs, by name."""
+    folders = [Path(PROCESS_CONFIG["configs_dir"]), Path(PROCESS_CONFIG["user_configs_dir"])]
+    return sorted({path.stem for folder in folders for path in folder.glob("*.yaml")})
 
 
 def read_config(name: str) -> str:
     """Return the text of a config, refusing a missing one."""
-    path = config_path(name)
-
-    if Path(name).name != name or not path.exists():
-        raise ValueError(f"no config {name} in {PROCESS_CONFIG['configs_dir']}")
-
-    return path.read_text(encoding="utf-8")
+    return find_config(name).read_text(encoding="utf-8")
 
 
 def is_editable(name: str) -> bool:
-    """Tell whether a config can still be changed, which it can not once it has been trained."""
-    return Trainings().state(name) == "new"
+    """Tell whether a config can still be changed, which only a user config can until it has been trained."""
+    return find_config(name).parent == Path(PROCESS_CONFIG["user_configs_dir"]) and Trainings().state(name) == "new"
 
 
 def summarize(text: str) -> str:
@@ -80,7 +71,7 @@ def check_config(config: object) -> list[str]:
 
 
 def save_config(name: str, text: str, new: bool) -> None:
-    """Write a config, refusing to overwrite with a new one and to change one that has been trained.
+    """Write a user config, refusing to overwrite with a new one and to change a preset or one that has been trained.
 
     Args:
         name: config name, with letters, digits, underscores and hyphens.
@@ -90,21 +81,24 @@ def save_config(name: str, text: str, new: bool) -> None:
     if not re.fullmatch(CONFIG["name_pattern"], name):
         raise ValueError(f"invalid name {name!r}, expected letters, digits, underscores and hyphens")
 
-    exists = config_path(name).exists()
+    # a name is either a preset or a user config, since its training is runs/<name>
+    exists = name in list_configs()
 
     if new and exists:
         raise ValueError(f"{name} already exists")
 
-    # a trained config is not changed, so a new training needs a new config
+    # presets and trained configs are not changed, so they are copied to a new config instead
     if exists and not is_editable(name):
-        raise ValueError(f"{name} has been trained, copy it to a new config instead")
+        raise ValueError(f"{name} is a preset or has been trained, copy it to a new config instead")
 
     try:
         YAML(typ="safe").load(text)
     except YAMLError as error:
         raise ValueError(f"not valid yaml: {error}")
 
-    config_path(name).write_text(text, encoding="utf-8")
+    path = Path(PROCESS_CONFIG["user_configs_dir"]) / f"{name}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 def list_dataset_dirs() -> list[str]:

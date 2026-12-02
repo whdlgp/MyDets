@@ -77,7 +77,7 @@ class Trainings:
     """Trainings of the configs, as processes named after them."""
 
     def __init__(self) -> None:
-        """Set the processes that the trainings run as, the directory of the configs and the directory of their outputs."""
+        """Set the processes that the trainings run as and the directory of their outputs."""
         ...
 
     def start(self, name: str, device: str | None = ..., owner: str | None = ...) -> None:

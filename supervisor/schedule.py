@@ -7,7 +7,7 @@ import time
 
 from ruamel.yaml import YAML, YAMLError
 
-from .process import CONFIG as PROCESS_CONFIG, Devices, Processes, Trainings
+from .process import CONFIG as PROCESS_CONFIG, Devices, Processes, Trainings, find_config
 
 CONFIG = {
     "name_pattern": r"[A-Za-z0-9_-]+",
@@ -89,8 +89,7 @@ class Schedules:
         check_schedule(schedule, path)
 
         for config in configs:
-            if not (self.trainings.configs_dir / f"{config}.yaml").exists() or Path(config).name != config:
-                raise ValueError(f"no config {config} in {self.trainings.configs_dir}")
+            find_config(config)
 
         text = io.StringIO()
         YAML().dump(schedule, text)

@@ -1,6 +1,7 @@
 from getpass import getpass
 from pathlib import Path
 import argparse
+import asyncio
 import importlib
 
 from nicegui import app, ui
@@ -17,6 +18,12 @@ CONFIG = {
     "title": "MyDets",
     "storage_secret": "mydets-webui"
 }
+
+
+def ignore_connection_reset(loop: asyncio.AbstractEventLoop, context: dict) -> None:
+    """Keep the windows event loop from printing a traceback whenever a browser closes a connection."""
+    if not isinstance(context.get("exception"), ConnectionResetError):
+        loop.default_exception_handler(context)
 
 
 def main():
@@ -48,6 +55,7 @@ def main():
     runs_dir.mkdir(exist_ok=True)
     app.add_media_files("/runs", runs_dir)
     apply_defaults()
+    app.on_startup(lambda: asyncio.get_running_loop().set_exception_handler(ignore_connection_reset))
 
     print(f"MyDets web ui at http://localhost:{CONFIG['port']}", flush=True)
 

@@ -12,6 +12,7 @@ from engine.common.output import OutputDirectory
 CONFIG = {
     "processes_dir": "processes",
     "configs_dir": "configs",
+    "user_configs_dir": "configs/user",
     "runs_dir": "runs",
     "schedules_dir": "schedules",
     "create_time_tolerance": 1,
@@ -166,9 +167,8 @@ class Trainings:
     """Trainings of the configs, as processes named after them."""
 
     def __init__(self) -> None:
-        """Set the processes that the trainings run as, the directory of the configs and the directory of their outputs."""
+        """Set the processes that the trainings run as and the directory of their outputs."""
         self.processes = Processes()
-        self.configs_dir = Path(CONFIG["configs_dir"])
         self.runs_dir = Path(CONFIG["runs_dir"])
 
     def start(self, name: str, device: str | None = None, owner: str | None = None) -> None:
@@ -179,10 +179,7 @@ class Trainings:
             device: device to train on. None for the default of the engine.
             owner: name of the process that starts the training, such as schedule.night. None when a person starts it.
         """
-        config = self.configs_dir / f"{name}.yaml"
-
-        if Path(name).name != name or not config.exists():
-            raise ValueError(f"no config {name} in {self.configs_dir}")
+        config = find_config(name)
 
         # a trained config is not changed, so a new training needs a new config
         if self.state(name) == "done":
@@ -328,6 +325,19 @@ class Exports:
         output = find_output(name)
         check_files(output.export, [onnx_name])
         Processes().start(f"onnx.{name}", ["-m", "engine.onnx", "inference", str(output.path), str(output.export / onnx_name), image_path])
+
+
+def find_config(name: str) -> Path:
+    """Return the file of a config, which is either a preset or a user config, never both."""
+    found = [path for path in [Path(CONFIG["configs_dir"]) / f"{name}.yaml", Path(CONFIG["user_configs_dir"]) / f"{name}.yaml"] if path.is_file()]
+
+    if Path(name).name != name or not found:
+        raise ValueError(f"no config {name} in {CONFIG['configs_dir']} or {CONFIG['user_configs_dir']}")
+
+    if len(found) > 1:
+        raise ValueError(f"config {name} is in both {CONFIG['configs_dir']} and {CONFIG['user_configs_dir']}")
+
+    return found[0]
 
 
 def find_output(name: str) -> OutputDirectory:
