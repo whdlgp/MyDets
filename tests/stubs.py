@@ -4,7 +4,7 @@ import re
 import tempfile
 
 CONFIG = {
-    "packages": ["engine", "supervisor", "cli"]
+    "packages": ["engine", "supervisor", "cli", "webui"]
 }
 
 

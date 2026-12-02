@@ -1,0 +1,194 @@
+from dataclasses import MISSING, dataclass
+import dataclasses
+import inspect
+import re
+
+from engine.common.settings import CommonSettings, PredictSettings, TrainSettings
+from engine.common.transforms import TRANSFORMS
+from engine.models.builder import Builder
+
+CONFIG = {
+    "model_parts": ["backbone", "neck", "head"],
+    "connecting_args": ["in_channels", "in_strides", "num_classes"],
+    "types": {"int": (int,), "float": (int, float), "bool": (bool,), "str": (str,)}
+}
+
+
+@dataclass
+class Field:
+    """Setting or constructor argument shown in the config form."""
+    name: str
+    annotation: str
+    default: object
+    required: bool
+    help: str
+    choices: list[str] | None
+
+
+def parse_docstring(docstring: str | None, section: str) -> dict[str, str]:
+    """Read the descriptions of a Google style docstring section such as Args or Attributes.
+
+    Args:
+        docstring: docstring to read.
+        section: section name without the colon.
+
+    Returns:
+        Description of each name, with the continuation lines joined.
+    """
+    lines = inspect.cleandoc(docstring or "").splitlines()
+
+    if f"{section}:" not in lines:
+        return {}
+
+    descriptions = {}
+    name = None
+
+    for line in lines[lines.index(f"{section}:") + 1:]:
+        # the next section, such as Returns, ends this one
+        if line and not line.startswith(" "):
+            break
+
+        match = re.match(r"^ {4}(\w+): (.*)$", line)
+
+        if match:
+            name = match[1]
+            descriptions[name] = match[2]
+        elif name and line.strip():
+            descriptions[name] += " " + line.strip()
+
+    return descriptions
+
+
+def format_annotation(annotation: object) -> str:
+    """Write a type hint in its short form without module paths, such as list[int] or type[Module]."""
+    if annotation is inspect.Parameter.empty:
+        return ""
+
+    if isinstance(annotation, type):
+        return annotation.__name__
+
+    return re.sub(r"\b[\w.]+\.(\w+)", r"\1", str(annotation))
+
+
+class Schema:
+    """Sections, settings and registered classes of a config, read from the engine."""
+
+    def __init__(self) -> None:
+        """Read the registered classes of the model and the transforms."""
+        builder = Builder()
+        self.activations = builder.activations
+        self.modules = {"backbone": builder.backbones, "neck": builder.necks, "head": builder.heads}
+        self.transforms = TRANSFORMS
+        self.settings = {"common": CommonSettings, "train": TrainSettings, "predict": PredictSettings}
+
+    def describe_settings(self, section: str) -> list[Field]:
+        """Describe the settings of a section from its dataclass and the Attributes of its docstring.
+
+        Args:
+            section: common, train or predict.
+
+        Returns:
+            Setting of the form, in the dataclass order.
+        """
+        cls = self.settings[section]
+        helps = parse_docstring(cls.__doc__, "Attributes")
+        infos = []
+
+        for setting in dataclasses.fields(cls):
+            required = setting.default is MISSING and setting.default_factory is MISSING
+
+            if required:
+                default = None
+            elif setting.default is not MISSING:
+                default = setting.default
+            else:
+                default = setting.default_factory()
+
+            infos.append(Field(setting.name, format_annotation(setting.type), default, required, helps.get(setting.name, ""), None))
+
+        return infos
+
+    def describe_class(self, cls: type) -> list[Field]:
+        """Describe the constructor arguments of a class from its signature and the Args of its docstring, without the connecting args.
+
+        Args:
+            cls: registered class, such as a backbone or a transform.
+
+        Returns:
+            Argument of the form, in the constructor order.
+        """
+        helps = parse_docstring(cls.__init__.__doc__, "Args")
+        names = {value: key for key, value in self.activations.items()}
+        infos = []
+
+        for param in list(inspect.signature(cls.__init__).parameters.values())[1:]:
+            if param.name in CONFIG["connecting_args"]:
+                continue
+
+            required = param.default is inspect.Parameter.empty
+            default = None if required else param.default
+            choices = None
+
+            # the config names an activation by its key, and has lists for tuples
+            if param.name.endswith("activation"):
+                default = names.get(default, default)
+                choices = list(self.activations)
+            elif isinstance(default, tuple):
+                default = list(default)
+
+            infos.append(Field(param.name, format_annotation(param.annotation), default, required, helps.get(param.name, ""), choices))
+
+        return infos
+
+    def check_values(self, where: str, values: dict, known_fields: list[Field]) -> list[str]:
+        """Check the keys and the simple types of a mapping against its fields.
+
+        Args:
+            where: location for the messages, such as train or model.head.
+            values: mapping of the config.
+            known_fields: fields that the mapping may have.
+
+        Returns:
+            Problems found.
+        """
+        known = {field.name: field for field in known_fields}
+        problems = [f"{where}: unknown key {key}" for key in values if key not in known]
+        problems += [f"{where}: missing key {field.name}" for field in known_fields if field.required and field.name not in values]
+
+        for key, value in values.items():
+            field = known.get(key)
+
+            if field is None:
+                continue
+
+            expected = CONFIG["types"].get(field.annotation)
+
+            # bool is an int in python, but not in a config
+            wrong_type = expected and (not isinstance(value, expected) or (isinstance(value, bool) and bool not in expected))
+
+            if field.choices and value not in field.choices:
+                problems.append(f"{where}.{key}: {value} is not one of {field.choices}")
+            elif wrong_type:
+                problems.append(f"{where}.{key}: expected {field.annotation}, got {value!r}")
+            elif field.annotation.startswith(("list", "tuple")) and not isinstance(value, list):
+                problems.append(f"{where}.{key}: expected a list, got {value!r}")
+
+        return problems
+
+    def check_block(self, where: str, block: object, registry: list[type]) -> list[str]:
+        """Check a block with a type and args, such as a backbone or a transform.
+
+        Args:
+            where: location for the messages, such as model.backbone.
+            block: block of the config.
+            registry: registered classes that the type must be one of.
+
+        Returns:
+            Problems found.
+        """
+        classes = {cls.__name__: cls for cls in registry}
+
+        if not isinstance(block, dict) or block.get("type") not in classes:
+            return [f"{where}: type must be one of {list(classes)}"]
+
+        return self.check_values(where, block.get("args") or {}, self.describe_class(classes[block["type"]]))
