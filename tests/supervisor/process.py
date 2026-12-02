@@ -188,15 +188,20 @@ def test_processes() -> None:
 
 
 def test_devices() -> None:
-    """Check the devices in use and the available ones."""
+    """Check the devices of the machine, the ones in use and the available ones."""
     devices = Devices()
     holder = f"{CONFIG['prefix']}_holder"
+    names = devices.list()
+    assert names[-1] == "cpu" and len(set(names)) == len(names)
     assert "cpu" not in devices.busy() and "cpu" in devices.available()
     Processes().start(holder, ["-c", CONFIG["long"]], "cpu")
+
+    # a device in use stays in the list but leaves the available ones
     assert devices.busy()["cpu"] == holder and "cpu" not in devices.available()
+    assert devices.list() == names
     Processes().stop(holder)
-    assert "cpu" not in devices.busy()
-    print(f"devices: available {devices.available()}")
+    assert "cpu" not in devices.busy() and "cpu" in devices.available()
+    print(f"devices: {names}")
     clean_up()
 
 

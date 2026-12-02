@@ -68,6 +68,10 @@ class Devices:
         """List the devices of this machine that no running process uses, such as cuda:0 or cpu."""
         ...
 
+    def list(self) -> list[str]:
+        """List the devices of this machine, such as cuda:0 or cpu, the cuda devices first."""
+        ...
+
 
 class Trainings:
     """Trainings of the configs, as processes named after them."""

@@ -149,11 +149,15 @@ class Devices:
 
     def available(self) -> list[str]:
         """List the devices of this machine that no running process uses, such as cuda:0 or cpu."""
+        busy = self.busy()
+        return [name for name in self.list() if name not in busy]
+
+    def list(self) -> list[str]:
+        """List the devices of this machine, such as cuda:0 or cpu, the cuda devices first."""
         # torch is imported only here, since it is slow to import
         from engine.common.device import Device
 
-        busy = self.busy()
-        return [name for name, _ in Device.list_devices() if name not in busy]
+        return [name for name, _ in Device.list_devices()]
 
 
 class Trainings:
