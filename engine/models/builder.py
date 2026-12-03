@@ -1,9 +1,13 @@
 from torch import nn
 
-from .backbone.basic import BasicBackbone
 from .base import Backbone, Detector, Head, Neck
-from .head.basic import BasicHead
+from .backbone.basic import BasicBackbone
+from .backbone.cspdarknet53tiny import CSPDarknet53Tiny
+from .backbone.cspdarknet53tinylike import CSPDarknet53TinyLike
 from .neck.basic import BasicNeck
+from .neck.pafpnlike import PAFPNLike
+from .head.basic import BasicHead
+from .head.rtmdetsepnormlike import RTMDetSepNormLike
 
 
 class Builder:
@@ -12,9 +16,9 @@ class Builder:
     def __init__(self) -> None:
         """Initialize the builder with the implemented classes and the activations "gelu", "relu" and "silu"."""
         # implementations, listed by class
-        self.backbones: list[type[Backbone]] = [BasicBackbone]
-        self.necks: list[type[Neck]] = [BasicNeck]
-        self.heads: list[type[Head]] = [BasicHead]
+        self.backbones: list[type[Backbone]] = [BasicBackbone, CSPDarknet53TinyLike, CSPDarknet53Tiny]
+        self.necks: list[type[Neck]] = [BasicNeck, PAFPNLike]
+        self.heads: list[type[Head]] = [BasicHead, RTMDetSepNormLike]
         self.activations = {
             "gelu": nn.GELU,
             "relu": nn.ReLU,
