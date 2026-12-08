@@ -6,7 +6,7 @@ from . import commands
 def main():
     """Manage the trainings and the schedules, and run the entry points of the engine, from the command line.
 
-    Usage: uv run -m cli <train|schedule|devices|predict|report|onnx> ...
+    Usage: uv run -m cli <train|schedule|devices|predict|report|onnx|dataset> ...
     """
     # read the arguments
     parser = argparse.ArgumentParser(prog="uv run -m cli", description="Manage the trainings and the schedules, and run the entry points of the engine.")
@@ -63,6 +63,19 @@ def main():
     inference.add_argument("name", help="config name of the training")
     inference.add_argument("onnx_name", help="onnx file in the export folder of the training, such as best_map_320x320.onnx")
     inference.add_argument("image_path", help="image to detect the objects of")
+
+    dataset = groups.add_parser("dataset", help="download, summarize or draw datasets, engine.dataset").add_subparsers(dest="action", required=True)
+    dataset.add_parser("download", help="start downloading a dataset as data/<name> in the background").add_argument("name", help="dataset name, such as openimages")
+    dataset.add_parser("stop", help="stop the download of a dataset").add_argument("name", help="dataset name")
+    dataset.add_parser("log", help="print the output of a download and follow it").add_argument("name", help="dataset name")
+    dataset.add_parser("summary", help="print the classes and the image and label files of every split").add_argument("dataset_dir", help="dataset directory, such as data/openimages")
+    draw = dataset.add_parser("draw", help="draw one image of a dataset with its boxes, or random images in a grid")
+    draw.add_argument("dataset_dir", help="dataset directory, such as data/openimages")
+    draw.add_argument("split", help="split directory name, such as train")
+    draw.add_argument("out_file", help="image file to write, such as grid.jpg")
+    draw.add_argument("--image", help="file name of the image without the suffix, random images when not given")
+    draw.add_argument("--num-images", type=int, help="number of random images in the grid")
+    draw.add_argument("--seed", type=int, help="seed of the random images, the same seed picks the same images")
     args = parser.parse_args()
 
     # run the command
@@ -81,7 +94,12 @@ def main():
         ("onnx", "export"): lambda: commands.export_onnx(args.name, args.weights, args.image_size, args.dynamic, args.opset, args.simplify),
         ("onnx", "verify"): lambda: commands.verify_onnx(args.name, args.onnx_name, args.image_path, args.visualize),
         ("onnx", "quantize"): lambda: commands.quantize_onnx(args.name, args.onnx_name, args.mode, args.per_channel, args.reduce_range),
-        ("onnx", "inference"): lambda: commands.run_onnx(args.name, args.onnx_name, args.image_path)
+        ("onnx", "inference"): lambda: commands.run_onnx(args.name, args.onnx_name, args.image_path),
+        ("dataset", "download"): lambda: commands.download_dataset(args.name),
+        ("dataset", "stop"): lambda: commands.stop_download(args.name),
+        ("dataset", "log"): lambda: commands.show_download(args.name),
+        ("dataset", "summary"): lambda: commands.summarize_dataset(args.dataset_dir),
+        ("dataset", "draw"): lambda: commands.draw_dataset(args.dataset_dir, args.split, args.out_file, args.image, args.num_images, args.seed)
     }
 
     # a refused request is shown as its message, without a traceback

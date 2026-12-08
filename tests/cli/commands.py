@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from cli import commands
-from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings
+from supervisor.process import CONFIG as PROCESS_CONFIG, Processes, Trainings
 from tests.engine.fake_dataset import CONFIG as FAKE_CONFIG, make_dataset
 from tests.supervisor.process import CONFIG as TEST_CONFIG, clean_up, info, read_console, wait_for, write_config
 
@@ -78,6 +78,23 @@ def run_tests(tmp_dir: Path) -> None:
     output = capture(lambda: commands.run_onnx(a, onnx_path.name, str(image)))
     assert "Traceback" not in "".join(read_console(f"{kind}.{a}") for kind in ["report", "predict", "onnx"])
     print(f"engine: report, predict, onnx export, verify, quantize and inference ran, the inference printed {len(output.splitlines())} lines")
+
+    # the dataset commands on the test dataset, and a download of a dataset name that does not exist
+    data_dir = tmp_dir / "data"
+    grid_path = tmp_dir / "grid.jpg"
+    output = capture(lambda: commands.summarize_dataset(str(data_dir)))
+    print(output)
+    assert re.search(rf"val\s+\S+ +images +{TEST_CONFIG['images']['val']}\s", output)
+    output = capture(lambda: commands.draw_dataset(str(data_dir), "val", str(grid_path), num_images=4))
+    assert grid_path.is_file() and "Saved:" in output
+    assert capture(lambda: commands.download_dataset(f"{prefix}_none")) == f"Started: dataset.download.{prefix}_none\n"
+    output = capture(lambda: commands.show_download(f"{prefix}_none"))
+    assert "invalid choice" in output
+    print(f"dataset: summary and draw ran, a download of {prefix}_none printed {output.strip().splitlines()[-1]!r}")
+
+    for name in ["dataset.summary", "dataset.draw"]:
+        Processes().stop(name)
+        (Path(PROCESS_CONFIG["processes_dir"]) / f"{name}.log").unlink()
 
     # the progress of a running training, and stop
     capture(lambda: commands.start_training(long, "cpu"))

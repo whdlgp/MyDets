@@ -143,6 +143,47 @@ class Reports:
         ...
 
 
+class Datasets:
+    """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
+
+    def download(self, name: str) -> None:
+        """Start downloading a dataset in the background.
+
+        Args:
+            name: dataset name of engine.dataset, which also names its directory under data.
+        """
+        ...
+
+    def stop(self, name: str) -> None:
+        """Stop the download of a dataset, which skips what it already saved when it starts again.
+
+        Args:
+            name: dataset name.
+        """
+        ...
+
+    def summarize(self, dataset_dir: str) -> None:
+        """Start summarizing a dataset in the background.
+
+        Args:
+            dataset_dir: dataset directory with names.txt and the split directories.
+        """
+        ...
+
+    def draw(self, dataset_dir: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
+        """Start drawing one image of a dataset with its boxes, or random images in a grid, in the background.
+
+        Args:
+            dataset_dir: dataset directory with names.txt and the split directories.
+            split: split directory name, such as train.
+            out_file: image file to write.
+            image: file name of the image without the suffix. None for random images.
+            num_images: number of random images in the grid. None for the default of the engine.
+            seed: seed of the random images. None for the default of the engine.
+        """
+        ...
+
+
 class Exports:
     """Onnx export, verify, quantize and inference of trainings with engine.onnx, as processes named onnx.<name>."""
 

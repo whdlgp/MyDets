@@ -141,3 +141,53 @@ def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
         image_path: image to detect the objects of.
     """
     ...
+
+
+def download_dataset(name: str) -> None:
+    """Start downloading a dataset with engine.dataset in the background.
+
+    Args:
+        name: dataset name of engine.dataset, saved as data/<name>.
+    """
+    ...
+
+
+def show_download(name: str) -> None:
+    """Print the output of the download of a dataset, and keep printing what it writes until it ends.
+
+    Args:
+        name: dataset name.
+    """
+    ...
+
+
+def stop_download(name: str) -> None:
+    """Stop the download of a dataset, which skips what it already saved when it starts again.
+
+    Args:
+        name: dataset name.
+    """
+    ...
+
+
+def summarize_dataset(dataset_dir: str) -> None:
+    """Summarize a dataset with engine.dataset, and print its output until it ends.
+
+    Args:
+        dataset_dir: dataset directory with names.txt and the split directories.
+    """
+    ...
+
+
+def draw_dataset(dataset_dir: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
+    """Draw one image of a dataset with its boxes, or random images in a grid, with engine.dataset, and print its output until it ends.
+
+    Args:
+        dataset_dir: dataset directory with names.txt and the split directories.
+        split: split directory name, such as train.
+        out_file: image file to write.
+        image: file name of the image without the suffix. None for random images.
+        num_images: number of random images in the grid. None for the default of the engine.
+        seed: seed of the random images. None for the default of the engine.
+    """
+    ...

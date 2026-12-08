@@ -267,6 +267,48 @@ class Reports:
         Processes().start(f"report.{name}", ["-m", "engine.report", str(find_output(name).path)])
 
 
+class Datasets:
+    """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
+
+    def download(self, name: str) -> None:
+        """Start downloading a dataset in the background.
+
+        Args:
+            name: dataset name of engine.dataset, which also names its directory under data.
+        """
+        Processes().start(f"dataset.download.{name}", ["-m", "engine.dataset", "download", name])
+
+    def stop(self, name: str) -> None:
+        """Stop the download of a dataset, which skips what it already saved when it starts again.
+
+        Args:
+            name: dataset name.
+        """
+        Processes().stop(f"dataset.download.{name}")
+
+    def summarize(self, dataset_dir: str) -> None:
+        """Start summarizing a dataset in the background.
+
+        Args:
+            dataset_dir: dataset directory with names.txt and the split directories.
+        """
+        Processes().start("dataset.summary", ["-m", "engine.dataset", "summary", dataset_dir])
+
+    def draw(self, dataset_dir: str, split: str, out_file: str, image: str | None = None, num_images: int | None = None, seed: int | None = None) -> None:
+        """Start drawing one image of a dataset with its boxes, or random images in a grid, in the background.
+
+        Args:
+            dataset_dir: dataset directory with names.txt and the split directories.
+            split: split directory name, such as train.
+            out_file: image file to write.
+            image: file name of the image without the suffix. None for random images.
+            num_images: number of random images in the grid. None for the default of the engine.
+            seed: seed of the random images. None for the default of the engine.
+        """
+        options = [*option("--image", image), *option("--num-images", num_images), *option("--seed", seed)]
+        Processes().start("dataset.draw", ["-m", "engine.dataset", "draw", dataset_dir, split, out_file, *options])
+
+
 class Exports:
     """Onnx export, verify, quantize and inference of trainings with engine.onnx, as processes named onnx.<name>."""
 

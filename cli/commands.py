@@ -5,7 +5,7 @@ import time
 
 from engine.common.output import OutputDirectory
 from engine.common.tree import Tree
-from supervisor.process import CONFIG as PROCESS_CONFIG, Devices, Exports, Predictions, Processes, Reports, Trainings
+from supervisor.process import CONFIG as PROCESS_CONFIG, Datasets, Devices, Exports, Predictions, Processes, Reports, Trainings
 from supervisor.schedule import Schedules
 
 CONFIG = {
@@ -219,3 +219,56 @@ def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     Exports().run(name, onnx_name, image_path)
     show_log(f"onnx.{name}")
 
+
+def download_dataset(name: str) -> None:
+    """Start downloading a dataset with engine.dataset in the background.
+
+    Args:
+        name: dataset name of engine.dataset, saved as data/<name>.
+    """
+    Datasets().download(name)
+    print(f"Started: dataset.download.{name}")
+
+
+def show_download(name: str) -> None:
+    """Print the output of the download of a dataset, and keep printing what it writes until it ends.
+
+    Args:
+        name: dataset name.
+    """
+    show_log(f"dataset.download.{name}")
+
+
+def stop_download(name: str) -> None:
+    """Stop the download of a dataset, which skips what it already saved when it starts again.
+
+    Args:
+        name: dataset name.
+    """
+    Datasets().stop(name)
+    print(f"Stopped: dataset.download.{name}")
+
+
+def summarize_dataset(dataset_dir: str) -> None:
+    """Summarize a dataset with engine.dataset, and print its output until it ends.
+
+    Args:
+        dataset_dir: dataset directory with names.txt and the split directories.
+    """
+    Datasets().summarize(dataset_dir)
+    show_log("dataset.summary")
+
+
+def draw_dataset(dataset_dir: str, split: str, out_file: str, image: str | None = None, num_images: int | None = None, seed: int | None = None) -> None:
+    """Draw one image of a dataset with its boxes, or random images in a grid, with engine.dataset, and print its output until it ends.
+
+    Args:
+        dataset_dir: dataset directory with names.txt and the split directories.
+        split: split directory name, such as train.
+        out_file: image file to write.
+        image: file name of the image without the suffix. None for random images.
+        num_images: number of random images in the grid. None for the default of the engine.
+        seed: seed of the random images. None for the default of the engine.
+    """
+    Datasets().draw(dataset_dir, split, out_file, image, num_images, seed)
+    show_log("dataset.draw")
