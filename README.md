@@ -1,0 +1,120 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" alt="MyDets" width="320">
+</picture>
+
+## Setup
+
+Install [uv](https://docs.astral.sh/uv/), then
+
+```
+uv sync
+```
+
+| Device | Status |
+| --- | --- |
+| NVIDIA GPU (Windows, Linux) | Supported |
+| CPU (Windows, Linux) | Supported, slow for training |
+
+## Usage
+
+Web UI or CLI. Both share `configs/`, `data/` and `runs/`.
+
+Web UI: [docs/webui.md](docs/webui.md)
+
+```
+uv run -m webui
+```
+
+CLI: [docs/cli.md](docs/cli.md)
+
+```
+uv run -m cli train start <config>
+```
+
+## Structure
+
+```
+MyDets
+├─ engine/              training, prediction, export
+│  ├─ models/           backbone, neck, head and their interfaces
+│  ├─ training/         trainer, optimizer, schedule, EMA
+│  ├─ infer/            predictor
+│  ├─ export/           ONNX export and quantization
+│  ├─ datasets/         downloadable datasets
+│  └─ common/           shared by the above
+├─ supervisor/          starts, stops and tracks background processes
+├─ cli/                 command line
+├─ webui/               web UI
+├─ configs/             preset configs
+│  └─ user/             your configs
+├─ data/                datasets
+├─ runs/                one folder per training
+├─ schedules/           schedule files
+└─ processes/           state and output of background processes
+```
+
+## Model
+
+A detector is a backbone, a neck and a head, picked by class name in the config.
+
+```yaml
+model:
+  backbone: {type: CSPDarknet53TinyLike}
+  neck: {type: PAFPNLike}
+  head: {type: RTMDetSepNormLike}
+```
+
+| Part | Implementations |
+| --- | --- |
+| Backbone | `CSPDarknet53Tiny`, `CSPDarknet53TinyLike` |
+| Neck | `PAFPNLike` |
+| Head | `RTMDetSepNormLike` |
+
+To add one, subclass `Backbone`, `Neck` or `Head` in `engine/models/base.py` and register it in `engine/models/builder.py`.
+
+## Dataset
+
+```
+data/<name>
+├─ names.txt        one class name per line
+├─ train
+│  ├─ images
+│  └─ labels        one txt per image, same file name
+└─ val
+   ├─ images
+   └─ labels
+```
+
+Label file, one box per line, normalized to 0~1
+
+```
+class cx cy w h
+```
+
+Copy your dataset into `data/`, or download one
+
+```
+uv run -m cli dataset download openimages
+```
+
+Check it
+
+```
+uv run -m cli dataset summary <name>
+```
+
+## References
+
+| Component | Source |
+| --- | --- |
+| CSPDarknet53-tiny | [AlexeyAB/darknet `yolov4-tiny.cfg`](https://github.com/AlexeyAB/darknet/blob/master/cfg/yolov4-tiny.cfg) |
+| CSP | [CSPNet: A New Backbone that can Enhance Learning Capability of CNN](https://arxiv.org/abs/1911.11929) |
+| Mosaic | [YOLOv4: Optimal Speed and Accuracy of Object Detection](https://arxiv.org/abs/2004.10934) |
+| PAFPN | [Path Aggregation Network for Instance Segmentation](https://arxiv.org/abs/1803.01534) |
+| RTMDet head | [RTMDet: An Empirical Study of Designing Real-Time Object Detectors](https://arxiv.org/abs/2212.07784) |
+| Task-aligned assigner | [TOOD: Task-aligned One-stage Object Detection](https://arxiv.org/abs/2108.07755) |
+
+## License
+
+[Apache-2.0](LICENSE). Datasets and pretrained weights have their own terms.
