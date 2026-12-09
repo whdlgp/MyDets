@@ -30,11 +30,11 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run python -m engine.dataset download <name> [--long-side N]",
+        "usage: uv run python -m engine.dataset download <name> [--data-dir data] [--long-side N]",
         "       uv run python -m engine.dataset summary <dataset_dir>",
         "       uv run python -m engine.dataset draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images N] [--seed S]",
         "",
-        f"names: {', '.join(CONFIG['sources'])}, saved in {CONFIG['data_dir']}/<name>",
+        f"names: {', '.join(CONFIG['sources'])}, saved in <data_dir>/<name>",
         "",
         "dataset_dir",
         "├─ names.txt",
@@ -115,16 +115,17 @@ def draw_dataset(split_dir: Path, out_file: Path, stem: str | None, num_images: 
 def main():
     """Download a dataset, summarize one, or draw its images with their boxes.
 
-    Usage: uv run python -m engine.dataset download <name> [--long-side N] | summary <dataset_dir> | draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images 16] [--seed 0]
-    Saved in data/<name>/ by download, in out_file by draw.
+    Usage: uv run python -m engine.dataset download <name> [--data-dir data] [--long-side N] | summary <dataset_dir> | draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images 16] [--seed 0]
+    Saved in <data_dir>/<name>/ by download, in out_file by draw.
     """
     # read the arguments, which differ for each command
     parser = argparse.ArgumentParser(description="Download a dataset, summarize one, or draw its images with their boxes.")
     commands = parser.add_subparsers(dest="command", required=True)
     dataset_help = "dataset directory with names.txt and the split directories"
 
-    download = commands.add_parser("download", help=f"download a dataset as {CONFIG['data_dir']}/<name>")
+    download = commands.add_parser("download", help="download a dataset as <data_dir>/<name>")
     download.add_argument("name", choices=list(CONFIG["sources"]), help="dataset name")
+    download.add_argument("--data-dir", type=Path, default=Path(CONFIG["data_dir"]), help=f"directory to save <name>/ in, {CONFIG['data_dir']} by default")
     download.add_argument("--long-side", type=int, help="shrink the images whose long side is longer than this, in pixels, also of an earlier download")
 
     summary = commands.add_parser("summary", help="print the classes and the image and label files of every split")
@@ -144,7 +145,7 @@ def main():
             exit_with_usage(f"--long-side must be at least 1, got {args.long_side}")
 
         source = CONFIG["sources"][args.name]()
-        out_dir = Path(CONFIG["data_dir"]) / args.name
+        out_dir = args.data_dir / args.name
         source.download(out_dir)
 
         if args.long_side is not None:

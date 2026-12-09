@@ -15,6 +15,8 @@ CONFIG = {
     "configs_dir": "configs",
     "user_configs_dir": "configs/user",
     "runs_dir": "runs",
+    "data_dir": "data",
+    "dataset_splits": ["train", "val"],
     "schedules_dir": "schedules",
     "create_time_tolerance": 1,
     "stop_timeout": 10
@@ -39,6 +41,15 @@ class TrainInfo:
     name: str
     state: str
     device: str | None
+
+
+@dataclass
+class DatasetInfo:
+    """Dataset in the data directory or one that engine.dataset can download, with its state."""
+    name: str
+    path: Path
+    state: str
+    downloadable: bool
 
 
 def is_running(record: dict) -> bool:
@@ -285,16 +296,52 @@ class Reports:
 
 
 class Datasets:
-    """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
+    """Datasets in the data directory and the ones that engine.dataset can download, with downloads, summaries and drawings as processes named dataset.download.<name>, dataset.summary.<name> and dataset.draw.<name>."""
 
-    def download(self, name: str, long_side: int | None = None) -> None:
-        """Start downloading a dataset in the background.
+    def __init__(self) -> None:
+        """Set the processes that the dataset commands run as and the data directory."""
+        self.processes = Processes()
+        self.data_dir = Path(CONFIG["data_dir"])
+
+    def state(self, name: str) -> str:
+        """Tell whether a dataset is downloading, ready, incomplete or missing, without counting its files.
 
         Args:
-            name: dataset name of engine.dataset, which also names its directory under data.
+            name: dataset name, its directory in the data directory.
+
+        Returns:
+            Downloading while its download runs, ready with names.txt and images in every split, incomplete with a directory that lacks them, otherwise missing.
+        """
+        path = self.data_dir / name
+
+        if any(info.name == f"dataset.download.{name}" and info.running for info in self.processes.list()):
+            return "downloading"
+
+        if not path.is_dir():
+            return "missing"
+
+        if (path / "names.txt").is_file() and all(any((path / split / "images").glob("*")) for split in CONFIG["dataset_splits"]):
+            return "ready"
+
+        return "incomplete"
+
+    def list(self) -> list[DatasetInfo]:
+        """List the datasets with their state, by name: the ones in the data directory and the ones that can be downloaded."""
+        # torch is imported only here, since it is slow to import
+        from engine.dataset import CONFIG as DATASET_CONFIG
+
+        folders = [path.name for path in self.data_dir.iterdir() if path.is_dir()] if self.data_dir.exists() else []
+        names = sorted(set(folders) | set(DATASET_CONFIG["sources"]))
+        return [DatasetInfo(name, self.data_dir / name, self.state(name), name in DATASET_CONFIG["sources"]) for name in names]
+
+    def download(self, name: str, long_side: int | None = None) -> None:
+        """Start downloading a dataset into the data directory in the background.
+
+        Args:
+            name: dataset name of engine.dataset, which also names its directory.
             long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
         """
-        Processes().start(f"dataset.download.{name}", ["-m", "engine.dataset", "download", name, *option("--long-side", long_side)])
+        self.processes.start(f"dataset.download.{name}", ["-m", "engine.dataset", "download", name, "--data-dir", str(self.data_dir), *option("--long-side", long_side)])
 
     def stop(self, name: str) -> None:
         """Stop the download of a dataset, which skips what it already saved when it starts again.
@@ -302,21 +349,21 @@ class Datasets:
         Args:
             name: dataset name.
         """
-        Processes().stop(f"dataset.download.{name}")
+        self.processes.stop(f"dataset.download.{name}")
 
-    def summarize(self, dataset_dir: str) -> None:
+    def summarize(self, name: str) -> None:
         """Start summarizing a dataset in the background.
 
         Args:
-            dataset_dir: dataset directory with names.txt and the split directories.
+            name: dataset name, its directory in the data directory.
         """
-        Processes().start("dataset.summary", ["-m", "engine.dataset", "summary", dataset_dir])
+        self.processes.start(f"dataset.summary.{name}", ["-m", "engine.dataset", "summary", str(find_dataset(name))])
 
-    def draw(self, dataset_dir: str, split: str, out_file: str, image: str | None = None, num_images: int | None = None, seed: int | None = None) -> None:
+    def draw(self, name: str, split: str, out_file: str, image: str | None = None, num_images: int | None = None, seed: int | None = None) -> None:
         """Start drawing one image of a dataset with its boxes, or random images in a grid, in the background.
 
         Args:
-            dataset_dir: dataset directory with names.txt and the split directories.
+            name: dataset name, its directory in the data directory.
             split: split directory name, such as train.
             out_file: image file to write.
             image: file name of the image without the suffix. None for random images.
@@ -324,7 +371,7 @@ class Datasets:
             seed: seed of the random images. None for the default of the engine.
         """
         options = [*option("--image", image), *option("--num-images", num_images), *option("--seed", seed)]
-        Processes().start("dataset.draw", ["-m", "engine.dataset", "draw", dataset_dir, split, out_file, *options])
+        self.processes.start(f"dataset.draw.{name}", ["-m", "engine.dataset", "draw", str(find_dataset(name)), split, out_file, *options])
 
 
 class Exports:
@@ -408,6 +455,16 @@ def find_output(name: str) -> OutputDirectory:
         raise ValueError(f"no training {name} in {CONFIG['runs_dir']}")
 
     return output
+
+
+def find_dataset(name: str) -> Path:
+    """Return the directory of a dataset in the data directory, refusing a dataset without one."""
+    path = Path(CONFIG["data_dir"]) / name
+
+    if Path(name).name != name or not path.is_dir():
+        raise ValueError(f"no dataset {name} in {CONFIG['data_dir']}")
+
+    return path
 
 
 def check_files(folder: Path, names: list[str]) -> None:

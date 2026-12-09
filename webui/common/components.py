@@ -12,7 +12,11 @@ CONFIG = {
         "done": "ok",
         "stopped": "warn",
         "failed": "bad",
-        "new": "grey"
+        "new": "grey",
+        "downloading": "accent",
+        "ready": "ok",
+        "incomplete": "warn",
+        "missing": "grey"
     }
 }
 
@@ -182,7 +186,7 @@ def pill(text: str, tone: str = "grey", dot: bool = False) -> None:
 
 
 def state_pill(state: str) -> None:
-    """Draw the state of a training or a schedule as a pill with a dot."""
+    """Draw the state of a training, a schedule or a dataset as a pill with a dot."""
     pill(state, CONFIG["state_tones"].get(state, "grey"), dot=True)
 
 

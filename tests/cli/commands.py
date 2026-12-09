@@ -12,6 +12,10 @@ from supervisor.process import CONFIG as PROCESS_CONFIG, Processes, Trainings
 from tests.engine.fake_dataset import CONFIG as FAKE_CONFIG, make_dataset
 from tests.supervisor.process import CONFIG as TEST_CONFIG, clean_up, info, read_console, wait_for, write_config
 
+CONFIG = {
+    "dataset": "fake"
+}
+
 
 def capture(call: Callable[[], None]) -> str:
     """Run a command and return what it printed."""
@@ -28,12 +32,16 @@ def main():
 
     Usage: uv run python -m tests.cli.commands
     """
+    data_dir = PROCESS_CONFIG["data_dir"]
+
     try:
         with tempfile.TemporaryDirectory() as tmp:
             FAKE_CONFIG["images"] = TEST_CONFIG["images"]
-            make_dataset(Path(tmp) / "data")
+            PROCESS_CONFIG["data_dir"] = str(Path(tmp) / "data")
+            make_dataset(Path(tmp) / "data" / CONFIG["dataset"])
             run_tests(Path(tmp))
     finally:
+        PROCESS_CONFIG["data_dir"] = data_dir
         clean_up()
 
     print("\nok")
@@ -47,9 +55,10 @@ def run_tests(tmp_dir: Path) -> None:
     """
     prefix = TEST_CONFIG["prefix"]
     a, b, long = f"{prefix}_a", f"{prefix}_b", f"{prefix}_long"
-    write_config(a, tmp_dir / "data", 1)
-    write_config(b, tmp_dir / "data", 1)
-    write_config(long, tmp_dir / "data", 50)
+    dataset_dir = tmp_dir / "data" / CONFIG["dataset"]
+    write_config(a, dataset_dir, 1)
+    write_config(b, dataset_dir, 1)
+    write_config(long, dataset_dir, 50)
 
     # devices
     output = capture(commands.list_devices)
@@ -73,7 +82,7 @@ def run_tests(tmp_dir: Path) -> None:
     assert capture(lambda: commands.show_log(many)).splitlines() == [str(i) for i in range(70, 100)]
 
     # the entry points of the engine on the finished training, as processes
-    images_dir = tmp_dir / "data" / "val" / "images"
+    images_dir = dataset_dir / "val" / "images"
     image = next(images_dir.iterdir())
     run_dir = Path(PROCESS_CONFIG["runs_dir"]) / a
     assert "best map50_95" in capture(lambda: commands.report(a))
@@ -88,19 +97,21 @@ def run_tests(tmp_dir: Path) -> None:
     print(f"engine: report, predict, onnx export, verify, quantize and inference ran, the inference printed {len(output.splitlines())} lines")
 
     # the dataset commands on the test dataset, and a download of a dataset name that does not exist
-    data_dir = tmp_dir / "data"
     grid_path = tmp_dir / "grid.jpg"
-    output = capture(lambda: commands.summarize_dataset(str(data_dir)))
+    output = capture(commands.list_datasets)
+    assert re.search(rf"{CONFIG['dataset']}\n.*state +ready\n.*source +no", output) and re.search(r"openimages\n.*state +missing\n.*source +yes", output)
+    output = capture(lambda: commands.summarize_dataset(CONFIG["dataset"]))
     print(output)
     assert re.search(rf"val\s+\S+ +images +{TEST_CONFIG['images']['val']}\s", output)
-    output = capture(lambda: commands.draw_dataset(str(data_dir), "val", str(grid_path), num_images=4))
+    output = capture(lambda: commands.draw_dataset(CONFIG["dataset"], "val", str(grid_path), num_images=4))
     assert grid_path.is_file() and "Saved:" in output
     assert capture(lambda: commands.download_dataset(f"{prefix}_none")) == f"Started: dataset.download.{prefix}_none\n"
+    assert info(f"dataset.download.{prefix}_none").command[-2:] == ["--data-dir", PROCESS_CONFIG["data_dir"]]
     output = capture(lambda: commands.show_download(f"{prefix}_none"))
     assert "invalid choice" in output
     print(f"dataset: summary and draw ran, a download of {prefix}_none printed {output.strip().splitlines()[-1]!r}")
 
-    for name in ["dataset.summary", "dataset.draw"]:
+    for name in [f"dataset.summary.{CONFIG['dataset']}", f"dataset.draw.{CONFIG['dataset']}"]:
         Processes().stop(name)
         (Path(PROCESS_CONFIG["processes_dir"]) / f"{name}.log").unlink()
 
@@ -127,7 +138,7 @@ def run_tests(tmp_dir: Path) -> None:
     assert capture(lambda: commands.stop_schedule(schedule)) == f"Stopped: {schedule}\n"
 
     # refused requests raise ValueError, and the command line prints only the message
-    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none"), lambda: commands.run_onnx(a, "none.onnx", str(image)), lambda: commands.run_onnx(a, str(onnx_path), str(image)), lambda: commands.export_onnx(a, weights=["none.pt"])]:
+    for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none"), lambda: commands.summarize_dataset(f"{prefix}_none"), lambda: commands.run_onnx(a, "none.onnx", str(image)), lambda: commands.run_onnx(a, str(onnx_path), str(image)), lambda: commands.export_onnx(a, weights=["none.pt"])]:
         try:
             call()
             raise AssertionError("a wrong request was accepted")

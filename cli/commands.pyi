@@ -143,11 +143,16 @@ def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     ...
 
 
+def list_datasets() -> None:
+    """Print every dataset in the data directory and every one that can be downloaded, with its state."""
+    ...
+
+
 def download_dataset(name: str, long_side: int | None = ...) -> None:
     """Start downloading a dataset with engine.dataset in the background.
 
     Args:
-        name: dataset name of engine.dataset, saved as data/<name>.
+        name: dataset name of engine.dataset, saved as <data_dir>/<name>.
         long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
     """
     ...
@@ -171,20 +176,20 @@ def stop_download(name: str) -> None:
     ...
 
 
-def summarize_dataset(dataset_dir: str) -> None:
+def summarize_dataset(name: str) -> None:
     """Summarize a dataset with engine.dataset, and print its output until it ends.
 
     Args:
-        dataset_dir: dataset directory with names.txt and the split directories.
+        name: dataset name, its directory in the data directory.
     """
     ...
 
 
-def draw_dataset(dataset_dir: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
+def draw_dataset(name: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
     """Draw one image of a dataset with its boxes, or random images in a grid, with engine.dataset, and print its output until it ends.
 
     Args:
-        dataset_dir: dataset directory with names.txt and the split directories.
+        name: dataset name, its directory in the data directory.
         split: split directory name, such as train.
         out_file: image file to write.
         image: file name of the image without the suffix. None for random images.

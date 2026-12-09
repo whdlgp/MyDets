@@ -13,6 +13,7 @@ from webui.login.gate import PasswordGate
 TABS = [
     {"title": "Trainings", "path": "/trainings", "icon": "model_training", "module": "webui.trainings.page"},
     {"title": "Configs", "path": "/configs", "icon": "tune", "module": "webui.configs.page"},
+    {"title": "Datasets", "path": "/datasets", "icon": "dataset", "module": "webui.datasets.page"},
     {"title": "Schedules", "path": "/schedules", "icon": "event_repeat", "module": "webui.schedules.page"}
 ]
 

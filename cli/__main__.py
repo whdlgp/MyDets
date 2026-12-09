@@ -64,15 +64,16 @@ def main():
     inference.add_argument("onnx_name", help="onnx file in the export folder of the training, such as best_map_320x320.onnx")
     inference.add_argument("image_path", help="image to detect the objects of")
 
-    dataset = groups.add_parser("dataset", help="download, summarize or draw datasets, engine.dataset").add_subparsers(dest="action", required=True)
+    dataset = groups.add_parser("dataset", help="list, download, summarize or draw datasets, engine.dataset").add_subparsers(dest="action", required=True)
+    dataset.add_parser("list", help="list the datasets in data/ and the ones that can be downloaded")
     download = dataset.add_parser("download", help="start downloading a dataset as data/<name> in the background")
     download.add_argument("name", help="dataset name, such as openimages")
     download.add_argument("--long-side", type=int, help="shrink the images whose long side is longer than this, in pixels, also of an earlier download")
     dataset.add_parser("stop", help="stop the download of a dataset").add_argument("name", help="dataset name")
     dataset.add_parser("log", help="print the output of a download and follow it").add_argument("name", help="dataset name")
-    dataset.add_parser("summary", help="print the classes and the image and label files of every split").add_argument("dataset_dir", help="dataset directory, such as data/openimages")
+    dataset.add_parser("summary", help="print the classes and the image and label files of every split").add_argument("name", help="dataset name in data/, such as openimages")
     draw = dataset.add_parser("draw", help="draw one image of a dataset with its boxes, or random images in a grid")
-    draw.add_argument("dataset_dir", help="dataset directory, such as data/openimages")
+    draw.add_argument("name", help="dataset name in data/, such as openimages")
     draw.add_argument("split", help="split directory name, such as train")
     draw.add_argument("out_file", help="image file to write, such as grid.jpg")
     draw.add_argument("--image", help="file name of the image without the suffix, random images when not given")
@@ -97,11 +98,12 @@ def main():
         ("onnx", "verify"): lambda: commands.verify_onnx(args.name, args.onnx_name, args.image_path, args.visualize),
         ("onnx", "quantize"): lambda: commands.quantize_onnx(args.name, args.onnx_name, args.mode, args.per_channel, args.reduce_range),
         ("onnx", "inference"): lambda: commands.run_onnx(args.name, args.onnx_name, args.image_path),
+        ("dataset", "list"): commands.list_datasets,
         ("dataset", "download"): lambda: commands.download_dataset(args.name, args.long_side),
         ("dataset", "stop"): lambda: commands.stop_download(args.name),
         ("dataset", "log"): lambda: commands.show_download(args.name),
-        ("dataset", "summary"): lambda: commands.summarize_dataset(args.dataset_dir),
-        ("dataset", "draw"): lambda: commands.draw_dataset(args.dataset_dir, args.split, args.out_file, args.image, args.num_images, args.seed)
+        ("dataset", "summary"): lambda: commands.summarize_dataset(args.name),
+        ("dataset", "draw"): lambda: commands.draw_dataset(args.name, args.split, args.out_file, args.image, args.num_images, args.seed)
     }
 
     # a refused request is shown as its message, without a traceback

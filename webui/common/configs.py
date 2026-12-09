@@ -3,7 +3,7 @@ import re
 
 from ruamel.yaml import YAML, YAMLError
 
-from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings, find_config
+from supervisor.process import CONFIG as PROCESS_CONFIG, Datasets, Trainings, find_config
 from webui.common.schema import CONFIG as SCHEMA_CONFIG, Schema
 
 CONFIG = {
@@ -102,8 +102,8 @@ def save_config(name: str, text: str, new: bool) -> None:
 
 
 def list_dataset_dirs() -> list[str]:
-    """List the datasets under data/, each a folder with a names.txt."""
-    return sorted(path.parent.as_posix() for path in Path("data").glob("*/names.txt"))
+    """List the datasets in the data directory that have a names.txt."""
+    return [info.path.as_posix() for info in Datasets().list() if (info.path / "names.txt").is_file()]
 
 
 def list_weight_files() -> list[str]:

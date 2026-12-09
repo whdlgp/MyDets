@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
-from nicegui import run, ui
+from nicegui import background_tasks, run, ui
 
 CONFIG = {
     "interval": 1
@@ -39,3 +39,46 @@ class Watcher:
         if value != self.last:
             self.last = value
             self.on_change(value)
+
+
+class Loader:
+    """Reads a slow value in a worker thread, one read at a time and once more when asked during a read, and draws it."""
+
+    def __init__(self, read: Callable[[], Any], on_loaded: Callable[[Any], Any], on_start: Callable[[], Any]) -> None:
+        """Set what is read and drawn.
+
+        Args:
+            read: function that returns the value, such as the file counts of the datasets.
+            on_loaded: function called with the value.
+            on_start: function called when a read starts, such as to show a spinner.
+        """
+        self.read = read
+        self.on_loaded = on_loaded
+        self.on_start = on_start
+        self.loading = False
+        self.again = False
+
+    async def load(self) -> None:
+        """Read the value and draw it, or ask for one more read when a read runs."""
+        if self.loading:
+            self.again = True
+            return
+
+        self.loading = True
+        self.on_start()
+
+        try:
+            value = await run.io_bound(self.read)
+
+            # a read asked for during this one sees what changed meanwhile
+            while self.again:
+                self.again = False
+                value = await run.io_bound(self.read)
+        finally:
+            self.loading = False
+
+        self.on_loaded(value)
+
+    def request(self) -> None:
+        """Load in the background, such as when a watched value changed."""
+        background_tasks.create(self.load())

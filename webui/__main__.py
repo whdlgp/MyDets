@@ -7,6 +7,7 @@ import importlib
 from nicegui import app, ui
 
 from supervisor.process import CONFIG as PROCESS_CONFIG
+from webui.common.datasets import CONFIG as DATASETS_CONFIG
 from webui.common.devices import list_all_devices
 from webui.common.layout import TABS
 from webui.common.theme import apply_defaults
@@ -27,12 +28,12 @@ def ignore_connection_reset(loop: asyncio.AbstractEventLoop, context: dict) -> N
 
 
 def main():
-    """Serve the web ui to manage the trainings, the configs and the schedules.
+    """Serve the web ui to manage the trainings, the configs, the datasets and the schedules.
 
     Usage: uv run -m webui [--secure]
     """
     # read the arguments
-    parser = argparse.ArgumentParser(description="Serve the web ui to manage the trainings, the configs and the schedules.")
+    parser = argparse.ArgumentParser(description="Serve the web ui to manage the trainings, the configs, the datasets and the schedules.")
     parser.add_argument("--secure", action="store_true", help="ask for a password when the server starts, and let in only the browsers that enter it")
     args = parser.parse_args()
 
@@ -45,7 +46,7 @@ def main():
 
         app.add_middleware(PasswordGate, password=password)
 
-    # the pages of each tab, and the images of the trainings
+    # the pages of each tab, the images of the trainings and the drawings of the datasets
     for tab in TABS:
         importlib.import_module(tab["module"])
 
@@ -54,6 +55,8 @@ def main():
     runs_dir = Path(PROCESS_CONFIG["runs_dir"])
     runs_dir.mkdir(exist_ok=True)
     app.add_media_files("/runs", runs_dir)
+    DATASETS_CONFIG["draw_dir"].mkdir(parents=True, exist_ok=True)
+    app.add_media_files("/dataset-draws", DATASETS_CONFIG["draw_dir"])
     apply_defaults()
     app.on_startup(lambda: asyncio.get_running_loop().set_exception_handler(ignore_connection_reset))
 

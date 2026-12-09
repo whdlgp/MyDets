@@ -22,6 +22,15 @@ class TrainInfo:
     device: str | None
 
 
+@dataclass
+class DatasetInfo:
+    """Dataset in the data directory or one that engine.dataset can download, with its state."""
+    name: str
+    path: Path
+    state: str
+    downloadable: bool
+
+
 class Processes:
     """Python commands started in the background, with a state file of each."""
 
@@ -144,13 +153,32 @@ class Reports:
 
 
 class Datasets:
-    """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
+    """Datasets in the data directory and the ones that engine.dataset can download, with downloads, summaries and drawings as processes named dataset.download.<name>, dataset.summary.<name> and dataset.draw.<name>."""
 
-    def download(self, name: str, long_side: int | None = ...) -> None:
-        """Start downloading a dataset in the background.
+    def __init__(self) -> None:
+        """Set the processes that the dataset commands run as and the data directory."""
+        ...
+
+    def state(self, name: str) -> str:
+        """Tell whether a dataset is downloading, ready, incomplete or missing, without counting its files.
 
         Args:
-            name: dataset name of engine.dataset, which also names its directory under data.
+            name: dataset name, its directory in the data directory.
+
+        Returns:
+            Downloading while its download runs, ready with names.txt and images in every split, incomplete with a directory that lacks them, otherwise missing.
+        """
+        ...
+
+    def list(self) -> list[DatasetInfo]:
+        """List the datasets with their state, by name: the ones in the data directory and the ones that can be downloaded."""
+        ...
+
+    def download(self, name: str, long_side: int | None = ...) -> None:
+        """Start downloading a dataset into the data directory in the background.
+
+        Args:
+            name: dataset name of engine.dataset, which also names its directory.
             long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
         """
         ...
@@ -163,19 +191,19 @@ class Datasets:
         """
         ...
 
-    def summarize(self, dataset_dir: str) -> None:
+    def summarize(self, name: str) -> None:
         """Start summarizing a dataset in the background.
 
         Args:
-            dataset_dir: dataset directory with names.txt and the split directories.
+            name: dataset name, its directory in the data directory.
         """
         ...
 
-    def draw(self, dataset_dir: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
+    def draw(self, name: str, split: str, out_file: str, image: str | None = ..., num_images: int | None = ..., seed: int | None = ...) -> None:
         """Start drawing one image of a dataset with its boxes, or random images in a grid, in the background.
 
         Args:
-            dataset_dir: dataset directory with names.txt and the split directories.
+            name: dataset name, its directory in the data directory.
             split: split directory name, such as train.
             out_file: image file to write.
             image: file name of the image without the suffix. None for random images.
