@@ -6,7 +6,7 @@ import json
 from ruamel.yaml import YAML
 
 from engine.common.output import OutputDirectory
-from supervisor.process import CONFIG as PROCESS_CONFIG
+from supervisor.process import CONFIG as PROCESS_CONFIG, Trainings
 
 CONFIG = {
     "weights": ["best_loss.pt", "best_map.pt"],
@@ -45,7 +45,7 @@ def run_url(path: Path) -> str:
 
 
 def read_progress(name: str) -> Progress | None:
-    """Return the live state that the engine publishes in status.json, None before it publishes one."""
+    """Return where a training is from the live state that the engine publishes in status.json, None before it publishes one."""
     path = output_dir(name).status
 
     if not path.exists():
@@ -53,7 +53,16 @@ def read_progress(name: str) -> Progress | None:
 
     status = json.loads(path.read_text(encoding="utf-8"))
     values = status["values"]
-    return Progress(status["state"], values.get("epoch", 0), values.get("epochs", 0), values.get("step", 0), values.get("steps", 0))
+    epochs = values.get("epochs", 0)
+
+    # a stopped or failed training keeps its last live state
+    if status["state"] != "DONE":
+        state = Trainings().state(name)
+
+        if state != "training":
+            return Progress(state.upper(), len(read_history(name)), epochs, 0, 0)
+
+    return Progress(status["state"], values.get("epoch", 0), epochs, values.get("step", 0), values.get("steps", 0))
 
 
 def read_history(name: str) -> list[dict[str, float]]:

@@ -64,14 +64,25 @@ def main():
     assert "100%" in drawn[-1] and "12/12" in drawn[-1] and "█" * BAR_WIDTH in drawn[-1] and "░" not in drawn[-1]
     assert frames[-2].strip() == "" and len(frames[-2]) == len(drawn[-1]) and frames[-1] == ""
 
-    # nothing is drawn when disabled, when the output is not a terminal, or when there is nothing to iterate
-    for name, make in [("disabled", lambda: (Terminal(), False, [1, 2, 3])), ("not a terminal", lambda: (io.StringIO(), True, [1, 2, 3])), ("empty", lambda: (Terminal(), True, []))]:
+    # a log file gets fewer frames
+    log = io.StringIO()
+
+    with redirect_stdout(log):
+        items = [item for item in Progress(list(range(12)), "epoch 3/100 train", True) if time.sleep(0.12) is None]
+
+    frames = log.getvalue().split("\r")[1:]
+    print(f"5. frames drawn in a log file: {len(frames)}, {[frame.strip()[:24] for frame in frames]}")
+    assert items == list(range(12)) and len(frames) == 4
+    assert " 0/12" in frames[0] and "12/12" in frames[1] and frames[2].strip() == "" and frames[3] == ""
+
+    # nothing is drawn when disabled or when there is nothing to iterate
+    for name, make in [("disabled", lambda: (Terminal(), False, [1, 2, 3])), ("disabled in a log file", lambda: (io.StringIO(), False, [1, 2, 3])), ("empty", lambda: (Terminal(), True, []))]:
         output, enabled, data = make()
 
         with redirect_stdout(output):
             result = list(Progress(data, "quiet", enabled))
 
-        print(f"5. {name}: items {result}, drawn {output.getvalue()!r}")
+        print(f"6. {name}: items {result}, drawn {output.getvalue()!r}")
         assert result == data and output.getvalue() == ""
 
 

@@ -4,10 +4,11 @@ import time
 
 BAR_WIDTH = 20
 REDRAW_SECONDS = 0.1
+LOG_REDRAW_SECONDS = 2
 
 
 class Progress[T]:
-    """Iterate while drawing a one-line progress bar of a fixed width."""
+    """Iterate while drawing a one-line progress bar of a fixed width, also in a log file."""
 
     def __init__(self, iterable: Iterable[T], description: str, enabled: bool = True) -> None:
         """Initialize the progress bar.
@@ -15,11 +16,12 @@ class Progress[T]:
         Args:
             iterable: items to iterate, with a length.
             description: text before the bar.
-            enabled: draw only when True and the output is a terminal, as for the main process of a distributed training. Defaults to True.
+            enabled: draw only when True, as for the main process of a distributed training. Defaults to True.
         """
         self.iterable = iterable
         self.description = description
-        self.enabled = enabled and sys.stdout.isatty()
+        self.enabled = enabled
+        self.redraw_seconds = REDRAW_SECONDS if sys.stdout.isatty() else LOG_REDRAW_SECONDS
         self.width = 0
 
     def __iter__(self) -> Iterator[T]:
@@ -36,7 +38,7 @@ class Progress[T]:
                 now = time.monotonic()
 
                 # the last item is always drawn
-                if now - drawn >= REDRAW_SECONDS or count == total:
+                if now - drawn >= self.redraw_seconds or count == total:
                     self.draw(count, total, start)
                     drawn = now
         finally:

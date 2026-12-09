@@ -3,11 +3,13 @@ from typing import NoReturn
 import argparse
 import random
 
+import cv2
 import torch
 
 from engine.common.dataset import DetectionDataset, IMAGE_SUFFIXES
 from engine.common.drawer import Drawer
 from engine.common.image import ImageFile
+from engine.common.progress import Progress
 from engine.common.structures import Detections
 from engine.datasets.openimages import OpenImages
 from engine.datasets.summary import summarize_dataset
@@ -28,7 +30,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run python -m engine.dataset download <name>",
+        "usage: uv run python -m engine.dataset download <name> [--long-side N]",
         "       uv run python -m engine.dataset summary <dataset_dir>",
         "       uv run python -m engine.dataset draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images N] [--seed S]",
         "",
@@ -46,6 +48,33 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
         "   └─ ignores (optional)"
     ]
     raise SystemExit("\n".join(lines))
+
+
+def shrink_images(dataset_dir: Path, long_side: int) -> None:
+    """Shrink the images of every split whose long side is longer than a length, keeping their aspect ratio.
+
+    Args:
+        dataset_dir: dataset directory with the split directories.
+        long_side: longest side of an image in pixels.
+    """
+    paths = sorted(path for path in dataset_dir.glob("*/images/*") if path.suffix.lower() in IMAGE_SUFFIXES)
+    shrunk = 0
+
+    for path in Progress(paths, f"shrink to {long_side}"):
+        image = ImageFile(path).read()
+        height, width = image.shape[:2]
+
+        if max(height, width) <= long_side:
+            continue
+
+        # saved outside the splits first, so that a stop leaves no broken image
+        scale = long_side / max(height, width)
+        temp = dataset_dir / f"shrinking{path.suffix}"
+        ImageFile(temp).save(cv2.resize(image, (round(width * scale), round(height * scale)), interpolation=cv2.INTER_AREA))
+        temp.replace(path)
+        shrunk += 1
+
+    print(f"shrunk {shrunk} of {len(paths)} images to a long side of {long_side}")
 
 
 def draw_dataset(split_dir: Path, out_file: Path, stem: str | None, num_images: int, seed: int) -> None:
@@ -86,7 +115,7 @@ def draw_dataset(split_dir: Path, out_file: Path, stem: str | None, num_images: 
 def main():
     """Download a dataset, summarize one, or draw its images with their boxes.
 
-    Usage: uv run python -m engine.dataset download <name> | summary <dataset_dir> | draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images 16] [--seed 0]
+    Usage: uv run python -m engine.dataset download <name> [--long-side N] | summary <dataset_dir> | draw <dataset_dir> <split> <out_file> [--image <stem>] [--num-images 16] [--seed 0]
     Saved in data/<name>/ by download, in out_file by draw.
     """
     # read the arguments, which differ for each command
@@ -96,6 +125,7 @@ def main():
 
     download = commands.add_parser("download", help=f"download a dataset as {CONFIG['data_dir']}/<name>")
     download.add_argument("name", choices=list(CONFIG["sources"]), help="dataset name")
+    download.add_argument("--long-side", type=int, help="shrink the images whose long side is longer than this, in pixels, also of an earlier download")
 
     summary = commands.add_parser("summary", help="print the classes and the image and label files of every split")
     summary.add_argument("dataset_dir", type=Path, help=dataset_help)
@@ -110,9 +140,15 @@ def main():
     args = parser.parse_args()
 
     if args.command == "download":
+        if args.long_side is not None and args.long_side < 1:
+            exit_with_usage(f"--long-side must be at least 1, got {args.long_side}")
+
         source = CONFIG["sources"][args.name]()
         out_dir = Path(CONFIG["data_dir"]) / args.name
         source.download(out_dir)
+
+        if args.long_side is not None:
+            shrink_images(out_dir, args.long_side)
     elif args.command == "summary":
         try:
             print(summarize_dataset(args.dataset_dir))

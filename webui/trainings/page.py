@@ -13,7 +13,7 @@ from webui.trainings.actions import TrainingActions
 import webui.trainings.detail.page  # noqa: F401, registers the page of a training
 
 CONFIG = {
-    "states": ["training", "stopped", "done", "failed"],
+    "states": ["training", "stopped", "done", "failed", "new"],
     "columns": [
         ("Status", "110px"),
         ("Name", "minmax(160px, 1.4fr)"),

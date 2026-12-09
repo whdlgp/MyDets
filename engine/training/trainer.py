@@ -95,23 +95,27 @@ class Trainer:
 
     def fit(self) -> None:
         """Train for the remaining epochs, saving the outputs after every epoch."""
-        while self.state != State.DONE:
-            match self.state:
-                case State.PREPARE:
-                    self.prepare()
-                    self.state = State.TRAIN if self.epoch < self.epochs else State.DONE
+        try:
+            while self.state != State.DONE:
+                match self.state:
+                    case State.PREPARE:
+                        self.prepare()
+                        self.state = State.TRAIN if self.epoch < self.epochs else State.DONE
 
-                case State.TRAIN:
-                    if self.train():
-                        self.state = State.EVALUATE
+                    case State.TRAIN:
+                        if self.train():
+                            self.state = State.EVALUATE
 
-                case State.EVALUATE:
-                    if self.evaluate():
-                        self.state = State.RECORD
+                    case State.EVALUATE:
+                        if self.evaluate():
+                            self.state = State.RECORD
 
-                case State.RECORD:
-                    self.record()
-                    self.state = State.TRAIN if self.epoch < self.epochs else State.DONE
+                    case State.RECORD:
+                        self.record()
+                        self.state = State.TRAIN if self.epoch < self.epochs else State.DONE
+        finally:
+            if self.batches is not None:
+                self.batches.close()
 
         self.recorder.state("DONE", {"epoch": self.epoch, "epochs": self.epochs})
         self.recorder.finish()

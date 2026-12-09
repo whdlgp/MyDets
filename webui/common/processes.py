@@ -26,7 +26,7 @@ def output_size(name: str) -> int:
 
 
 def read_output(name: str, start: int = 0, lines: int | None = None) -> str:
-    """Return the output of a process.
+    """Return the output of a process, as a terminal shows it.
 
     Args:
         name: process name.
@@ -45,4 +45,6 @@ def read_output(name: str, start: int = 0, lines: int | None = None) -> str:
         file.seek(start)
         text = file.read().decode("utf-8", errors="replace")
 
-    return "\n".join(text.splitlines()[-lines:]) if lines else text
+    # keep each line after its last carriage return, as for a progress bar
+    shown = [line.rsplit("\r", 1)[-1] for line in text.replace("\r\n", "\n").removesuffix("\n").split("\n")]
+    return "\n".join(shown[-lines:] if lines else shown)

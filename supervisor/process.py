@@ -1,3 +1,4 @@
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -85,7 +86,13 @@ class Processes:
         detach = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
         self.root.mkdir(parents=True, exist_ok=True)
 
-        with (self.root / f"{name}.log").open("ab") as console:
+        with (self.root / f"{name}.log").open("a+b") as console:
+            # a run that ended in the middle of a line, such as a progress bar, gets a line break
+            console.seek(max(console.seek(0, 2) - 1, 0))
+
+            if console.read(1) not in (b"", b"\n"):
+                console.write(b"\n")
+
             process = subprocess.Popen(arguments, stdin=subprocess.DEVNULL, stdout=console, stderr=subprocess.STDOUT, **detach)
 
         record = {
@@ -103,7 +110,7 @@ class Processes:
         temp.replace(self.root / f"{name}.json")
 
     def stop(self, name: str) -> None:
-        """Stop a process if it runs, and delete its state file.
+        """Stop a process if it runs, with its child processes such as data loader workers, and delete its state file.
 
         Args:
             name: process name.
@@ -116,12 +123,22 @@ class Processes:
         record = json.loads(path.read_text(encoding="utf-8"))
 
         if is_running(record):
-            process = psutil.Process(record["pid"])
-            process.terminate()
-            _, alive = psutil.wait_procs([process], timeout=CONFIG["stop_timeout"])
+            # list the children before they lose their parent
+            processes = []
+
+            with suppress(psutil.NoSuchProcess):
+                parent = psutil.Process(record["pid"])
+                processes = [parent, *parent.children(recursive=True)]
+
+            for process in processes:
+                with suppress(psutil.NoSuchProcess):
+                    process.terminate()
+
+            _, alive = psutil.wait_procs(processes, timeout=CONFIG["stop_timeout"])
 
             for process in alive:
-                process.kill()
+                with suppress(psutil.NoSuchProcess):
+                    process.kill()
 
         path.unlink()
 
@@ -270,13 +287,14 @@ class Reports:
 class Datasets:
     """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
 
-    def download(self, name: str) -> None:
+    def download(self, name: str, long_side: int | None = None) -> None:
         """Start downloading a dataset in the background.
 
         Args:
             name: dataset name of engine.dataset, which also names its directory under data.
+            long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
         """
-        Processes().start(f"dataset.download.{name}", ["-m", "engine.dataset", "download", name])
+        Processes().start(f"dataset.download.{name}", ["-m", "engine.dataset", "download", name, *option("--long-side", long_side)])
 
     def stop(self, name: str) -> None:
         """Stop the download of a dataset, which skips what it already saved when it starts again.

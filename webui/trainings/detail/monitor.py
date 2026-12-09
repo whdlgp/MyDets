@@ -124,7 +124,7 @@ class MonitorPanel:
 
         elapsed = sum(row["time"] for row in history)
         per_epoch = elapsed / len(history)
-        remaining = (progress.epochs - len(history)) * per_epoch
+        remaining = (progress.epochs - max(progress.fraction * progress.epochs, len(history))) * per_epoch
         self.elapsed.set_text(format_seconds(elapsed))
         self.remaining.set_text(format_seconds(remaining) if progress.phase != "DONE" else "—")
         self.per_epoch.set_text(f"{per_epoch:.0f}s")

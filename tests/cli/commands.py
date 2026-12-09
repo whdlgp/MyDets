@@ -63,6 +63,14 @@ def run_tests(tmp_dir: Path) -> None:
     log = capture(lambda: commands.show_log(a))
     assert "Saved:" in log and Trainings().state(a) == "done"
     print(f"log of {a}: {len(log.splitlines())} lines, ending with {log.splitlines()[-1]!r}")
+    output = capture(commands.list_trainings)
+    assert re.search(r"finished\s+1/1 epochs", output) and re.search(r"best map50_95\s+\d\.\d{3} \(epoch 1\)", output)
+
+    # a long output is followed from its last lines
+    many = f"{prefix}_many"
+    Processes().start(many, ["-c", "for i in range(100): print(i)"])
+    wait_for(lambda: not info(many).running)
+    assert capture(lambda: commands.show_log(many)).splitlines() == [str(i) for i in range(70, 100)]
 
     # the entry points of the engine on the finished training, as processes
     images_dir = tmp_dir / "data" / "val" / "images"
@@ -98,9 +106,10 @@ def run_tests(tmp_dir: Path) -> None:
 
     # the progress of a running training, and stop
     capture(lambda: commands.start_training(long, "cpu"))
-    wait_for(lambda: f"{long}" in capture(commands.list_trainings) and "epoch" in capture(commands.list_trainings))
+    wait_for(lambda: "progress" in capture(commands.list_trainings))
     output = capture(commands.list_trainings)
     print(output)
+    assert re.search(r"progress\s+(TRAIN|EVALUATE|RECORD) epoch \d+/50", output)
     assert capture(lambda: commands.stop_training(long)) == f"Stopped: {long}\n"
     assert Trainings().state(long) in ("stopped", "new")
 

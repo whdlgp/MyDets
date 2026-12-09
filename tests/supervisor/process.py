@@ -18,6 +18,8 @@ CONFIG = {
     "prefix": f"supervisor_test_{os.getpid()}",
     "timeout": 300,
     "long": "import time; time.sleep(120)",
+    "parent": "import subprocess, sys, time; child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); print(child.pid); time.sleep(120)",
+    "stop_timeout": 5,
     "base_config": "configs/fake.yaml",
     "images": {"train": 10, "val": 10}
 }
@@ -118,7 +120,7 @@ def test_processes() -> None:
     """Start, stop and list plain commands."""
     processes = Processes()
     root = processes.root
-    normal, on_cpu, busy, reused, detached = [f"{CONFIG['prefix']}_{s}" for s in ["normal", "on_cpu", "busy", "reused", "detached"]]
+    normal, on_cpu, busy, parent, reused, detached = [f"{CONFIG['prefix']}_{s}" for s in ["normal", "on_cpu", "busy", "parent", "reused", "detached"]]
 
     # a command runs to its end, with its output and errors in the console file
     processes.start(normal, ["-c", "import sys, time; print('hello'); print('한글'); print('error', file=sys.stderr); time.sleep(1)"])
@@ -128,10 +130,15 @@ def test_processes() -> None:
     assert (root / f"{normal}.json").exists() and not list(root.glob(f"{normal}*.tmp"))
     print(f"normal: ended, console {read_console(normal).splitlines()}")
 
-    # starting again appends the output
+    # starting again appends the output, on a new line after a run that ended in the middle of one
     processes.start(normal, ["-c", "print('again')"])
     wait_for(lambda: not info(normal).running)
     assert read_console(normal).splitlines()[-1] == "again"
+    processes.start(normal, ["-c", "print('cut', end='')"])
+    wait_for(lambda: not info(normal).running)
+    processes.start(normal, ["-c", "print('after')"])
+    wait_for(lambda: not info(normal).running)
+    assert read_console(normal).splitlines()[-3:] == ["again", "cut", "after"]
 
     # the device is appended to the command
     processes.start(on_cpu, ["-c", "import sys; print(sys.argv)"], "cpu")
@@ -165,9 +172,17 @@ def test_processes() -> None:
     pid = json.loads((root / f"{busy}.json").read_text())["pid"]
     processes.stop(busy)
     assert not is_alive(pid) and not (root / f"{busy}.json").exists()
+
+    # stop also ends the children of the process, such as data loader workers
+    processes.start(parent, ["-c", CONFIG["parent"]])
+    wait_for(lambda: read_console(parent).strip())
+    child = int(read_console(parent))
+    assert is_alive(child)
+    processes.stop(parent)
+    wait_for(lambda: not is_alive(child), CONFIG["stop_timeout"])
     processes.stop(normal)
     assert not (root / f"{normal}.json").exists()
-    print("stop: the process and the state file are gone")
+    print("stop: the process, its child and the state file are gone")
 
     # a state file with the id of another process is not running
     processes.start(reused, ["-c", "pass"])

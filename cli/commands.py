@@ -1,5 +1,7 @@
+from datetime import timedelta
 from pathlib import Path
 import codecs
+import csv
 import json
 import time
 
@@ -9,7 +11,8 @@ from supervisor.process import CONFIG as PROCESS_CONFIG, Datasets, Devices, Expo
 from supervisor.schedule import Schedules
 
 CONFIG = {
-    "log_interval": 0.5
+    "log_interval": 0.5,
+    "log_lines": 30
 }
 
 
@@ -35,7 +38,7 @@ def stop_training(name: str) -> None:
 
 
 def list_trainings() -> None:
-    """Print every training with its state, device and progress."""
+    """Print every training with its state, device, finished epochs, progress, best mAP and time."""
     infos = Trainings().list()
 
     if not infos:
@@ -45,13 +48,29 @@ def list_trainings() -> None:
     sections = []
 
     for info in infos:
-        status_path = OutputDirectory(Path(PROCESS_CONFIG["runs_dir"]) / info.name).status
-        status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else None
+        output = OutputDirectory(Path(PROCESS_CONFIG["runs_dir"]) / info.name)
+        status = json.loads(output.status.read_text(encoding="utf-8")) if output.status.exists() else None
+
+        history = []
+
+        if output.log.exists():
+            with output.log.open(encoding="utf-8", newline="") as file:
+                history = list(csv.DictReader(file))
+
         rows = [("state", info.state), ("device", info.device or "-")]
 
-        # the engine publishes the epoch while it trains
+        if status and "epochs" in status["values"]:
+            rows.append(("finished", f"{len(history)}/{status['values']['epochs']} epochs"))
+
         if info.state == "training" and status and "epoch" in status["values"]:
-            rows.append(("progress", f"{status['state']} epoch {status['values']['epoch']}/{status['values']['epochs']}"))
+            values = status["values"]
+            step = f", step {values['step']}/{values['steps']}" if "step" in values else ""
+            rows.append(("progress", f"{status['state']} epoch {values['epoch']}/{values['epochs']}{step}"))
+
+        if history:
+            best = max(history, key=lambda row: float(row["map50_95"]))
+            seconds = sum(float(row["time"]) for row in history)
+            rows += [("best map50_95", f"{float(best['map50_95']):.3f} (epoch {best['epoch']})"), ("time", str(timedelta(seconds=round(seconds))))]
 
         sections.append((info.name, rows))
 
@@ -59,7 +78,7 @@ def list_trainings() -> None:
 
 
 def show_log(name: str) -> None:
-    """Print the output of a process, and keep printing what it writes until it ends.
+    """Print the last output of a process, and keep printing what it writes until it ends or Ctrl+C closes the view.
 
     Args:
         name: process name, such as a config name for a training, schedule.<name> for a schedule or predict.<name> for a prediction.
@@ -69,24 +88,29 @@ def show_log(name: str) -> None:
     if Path(name).name != name or not path.exists():
         raise ValueError(f"no output of {name}")
 
+    # start from the last lines
+    lines = path.read_bytes().removesuffix(b"\n").rsplit(b"\n", CONFIG["log_lines"])
+    position = len(lines[0]) + 1 if len(lines) > CONFIG["log_lines"] else 0
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    position = 0
 
-    while True:
-        # the state is read before the file, so that the last output is not missed
-        running = any(info.name == name and info.running for info in Processes().list())
+    try:
+        while True:
+            # the state is read before the file, so that the last output is not missed
+            running = any(info.name == name and info.running for info in Processes().list())
 
-        with path.open("rb") as file:
-            file.seek(position)
-            data = file.read()
+            with path.open("rb") as file:
+                file.seek(position)
+                data = file.read()
 
-        position += len(data)
-        print(decoder.decode(data, final=not running), end="", flush=True)
+            position += len(data)
+            print(decoder.decode(data, final=not running), end="", flush=True)
 
-        if not running:
-            return
+            if not running:
+                return
 
-        time.sleep(CONFIG["log_interval"])
+            time.sleep(CONFIG["log_interval"])
+    except KeyboardInterrupt:
+        print(f"\nClosed the view, {name} goes on.")
 
 
 def save_schedule(name: str, devices: list[str], configs: list[str]) -> None:
@@ -220,18 +244,19 @@ def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     show_log(f"onnx.{name}")
 
 
-def download_dataset(name: str) -> None:
+def download_dataset(name: str, long_side: int | None = None) -> None:
     """Start downloading a dataset with engine.dataset in the background.
 
     Args:
         name: dataset name of engine.dataset, saved as data/<name>.
+        long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
     """
-    Datasets().download(name)
+    Datasets().download(name, long_side)
     print(f"Started: dataset.download.{name}")
 
 
 def show_download(name: str) -> None:
-    """Print the output of the download of a dataset, and keep printing what it writes until it ends.
+    """Print the last output of the download of a dataset, and keep printing what it writes until it ends or Ctrl+C closes the view.
 
     Args:
         name: dataset name.

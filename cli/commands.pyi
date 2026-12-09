@@ -18,12 +18,12 @@ def stop_training(name: str) -> None:
 
 
 def list_trainings() -> None:
-    """Print every training with its state, device and progress."""
+    """Print every training with its state, device, finished epochs, progress, best mAP and time."""
     ...
 
 
 def show_log(name: str) -> None:
-    """Print the output of a process, and keep printing what it writes until it ends.
+    """Print the last output of a process, and keep printing what it writes until it ends or Ctrl+C closes the view.
 
     Args:
         name: process name, such as a config name for a training, schedule.<name> for a schedule or predict.<name> for a prediction.
@@ -143,17 +143,18 @@ def run_onnx(name: str, onnx_name: str, image_path: str) -> None:
     ...
 
 
-def download_dataset(name: str) -> None:
+def download_dataset(name: str, long_side: int | None = ...) -> None:
     """Start downloading a dataset with engine.dataset in the background.
 
     Args:
         name: dataset name of engine.dataset, saved as data/<name>.
+        long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
     """
     ...
 
 
 def show_download(name: str) -> None:
-    """Print the output of the download of a dataset, and keep printing what it writes until it ends.
+    """Print the last output of the download of a dataset, and keep printing what it writes until it ends or Ctrl+C closes the view.
 
     Args:
         name: dataset name.

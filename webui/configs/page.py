@@ -1,7 +1,9 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from nicegui import ui
 
+from supervisor.process import CONFIG as PROCESS_CONFIG, find_config
 from webui.common.components import Table, empty_state, menu_button, page_header, pill, secondary_button, stop_click
 from webui.common.config_editor import ConfigEditor
 from webui.common.configs import is_editable, list_configs, read_config, summarize
@@ -24,11 +26,12 @@ class ConfigRow:
     name: str
     summary: str
     editable: bool
+    preset: bool
 
 
 def read_rows() -> list[ConfigRow]:
     """Read every config with what the list shows of it."""
-    return [ConfigRow(name, summarize(read_config(name)), is_editable(name)) for name in list_configs()]
+    return [ConfigRow(name, summarize(read_config(name)), is_editable(name), find_config(name).parent == Path(PROCESS_CONFIG["configs_dir"])) for name in list_configs()]
 
 
 class ConfigsPage:
@@ -38,7 +41,7 @@ class ConfigsPage:
         """Draw the page and keep the list up to date."""
         self.rows = read_rows()
 
-        with page_header("Configs", "A trained config is not changed: copy it to train a variation"):
+        with page_header("Configs", "A preset or a trained config is not changed: copy it to train a variation"):
             menu_button("New config", "add", list_configs, self.copy, "Start from", primary=True)
 
         self.table = ui.column().classes("card w-full gap-0 overflow-x-auto")
@@ -72,6 +75,8 @@ class ConfigsPage:
 
             if row.editable:
                 pill("editable", "accent")
+            elif row.preset:
+                pill("preset", "warn")
             else:
                 pill("trained", "warn")
 

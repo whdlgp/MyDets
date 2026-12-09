@@ -41,7 +41,7 @@ class Processes:
         ...
 
     def stop(self, name: str) -> None:
-        """Stop a process if it runs, and delete its state file.
+        """Stop a process if it runs, with its child processes such as data loader workers, and delete its state file.
 
         Args:
             name: process name.
@@ -146,11 +146,12 @@ class Reports:
 class Datasets:
     """Downloads, summaries and drawings of datasets with engine.dataset, as processes named dataset.download.<name>, dataset.summary and dataset.draw."""
 
-    def download(self, name: str) -> None:
+    def download(self, name: str, long_side: int | None = ...) -> None:
         """Start downloading a dataset in the background.
 
         Args:
             name: dataset name of engine.dataset, which also names its directory under data.
+            long_side: shrink the images whose long side is longer than this, in pixels. None to keep them as they are.
         """
         ...
 

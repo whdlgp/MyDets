@@ -100,7 +100,7 @@ body { background: var(--bg); color: var(--text); font-family: Inter, system-ui,
 .chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .chip.active { background: var(--text); border-color: var(--text); color: var(--bg); }
 
-.console { background: var(--console); color: var(--console-text); border-radius: 10px; padding: 14px 16px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre; overflow: auto; }
+.console { background: var(--console); color: var(--console-text); border-radius: 10px; padding: 14px 16px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre; overflow: auto; display: flex; flex-direction: column-reverse; }
 .code-view { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; white-space: pre; overflow: auto; }
 .image-frame { border: 1px solid var(--border); border-radius: 10px; width: 100%; max-height: 520px; object-fit: contain; background: var(--surface-2); }
 .image-empty { border: 1.5px dashed var(--border-strong); border-radius: 10px; height: 180px; color: var(--text-3); }

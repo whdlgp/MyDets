@@ -2,7 +2,7 @@ from collections.abc import Iterable, Iterator
 
 
 class Progress[T]:
-    """Iterate while drawing a one-line progress bar of a fixed width."""
+    """Iterate while drawing a one-line progress bar of a fixed width, also in a log file."""
 
     def __init__(self, iterable: Iterable[T], description: str, enabled: bool = ...) -> None:
         """Initialize the progress bar.
@@ -10,7 +10,7 @@ class Progress[T]:
         Args:
             iterable: items to iterate, with a length.
             description: text before the bar.
-            enabled: draw only when True and the output is a terminal, as for the main process of a distributed training. Defaults to True.
+            enabled: draw only when True, as for the main process of a distributed training. Defaults to True.
         """
         ...
 
