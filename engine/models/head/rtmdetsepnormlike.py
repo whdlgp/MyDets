@@ -275,14 +275,19 @@ class RTMDetSepNormLike(Head):
             gt_labels[i, :count] = target.labels
             gt_mask[i, :count] = True
 
-        # assignment
+        # assignment of each image
         with torch.no_grad():
-            if most:
-                positive, best, iou = self.assign(cls.sigmoid(), boxes, points, gt_boxes, gt_labels, gt_mask)
-            else:
-                positive = torch.zeros_like(cls[..., 0], dtype=torch.bool)
-                best = torch.zeros_like(cls[..., 0], dtype=torch.long)
-                iou = torch.zeros_like(cls[..., 0])
+            scores = cls.sigmoid()
+            positive = torch.zeros_like(cls[..., 0], dtype=torch.bool)
+            best = torch.zeros_like(cls[..., 0], dtype=torch.long)
+            iou = torch.zeros_like(cls[..., 0])
+
+            for i, target in enumerate(targets):
+                count = len(target.labels)
+
+                if count:
+                    assigned = self.assign(scores[i:i + 1], boxes[i:i + 1], points, gt_boxes[i:i + 1, :count], gt_labels[i:i + 1, :count], gt_mask[i:i + 1, :count])
+                    positive[i], best[i], iou[i] = [value[0] for value in assigned]
 
         batch_ids, point_ids = positive.nonzero(as_tuple=True)
         pos_iou = iou[batch_ids, point_ids]

@@ -103,7 +103,7 @@ def main():
         ("data", data_rows),
         ("training", [
             ("epochs", f"{len(log)} of {train.epochs}, batch {train.batch_size}, input {width}x{height}"),
-            ("schedule", f"warmup {train.warmup_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs} (last {train.close_mosaic_epochs + 1} epochs)"),
+            ("schedule", f"warmup {train.warmup_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs}"),
             ("optimizer", f"AdamW, lr {train.lr}, weight decay {train.weight_decay}"),
             ("ema / amp", f"{'on' if train.ema else 'off'} / {'on' if train.amp else 'off'}"),
             ("time", str(timedelta(seconds=round(sum(row["time"] for row in log)))))

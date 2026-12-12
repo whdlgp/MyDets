@@ -53,7 +53,7 @@ def main():
             print(f"device {device}: model in eval mode {not model.training}")
             assert not model.training
 
-            # the result is the decoded output of the model for the transformed image
+            # the result is the decoded output of the model for the transformed image, cut at the image border
             image = dataset[0][0]
             detections = predictor.predict(image)
             empty = np.zeros((0, 5), np.float32)
@@ -64,7 +64,7 @@ def main():
 
             best = detections.scores.argmax()
             print(f"image 0 {image.shape}: {len(detections.scores)} detections, best score {detections.scores[best]:.3f} class {detections.labels[best]} box {[round(v, 3) for v in detections.boxes[best].tolist()]}")
-            assert torch.equal(detections.boxes, expected.boxes) and torch.equal(detections.scores, expected.scores) and torch.equal(detections.labels, expected.labels)
+            assert torch.allclose(detections.convert("xyxy"), expected.convert("xyxy").clamp(0, 1), atol=1e-6) and torch.equal(detections.scores, expected.scores) and torch.equal(detections.labels, expected.labels)
 
             # the boxes are normalized to the image
             assert (detections.boxes[:, :2] >= 0).all() and (detections.boxes[:, :2] <= 1).all()
@@ -77,8 +77,24 @@ def main():
                 evaluator.update([predictor.predict(sample[0])], targets, (320, 320))
 
             result = evaluator.compute()
-            print(f"mAP of {len(dataset)} val images: {result}\n")
+            print(f"mAP of {len(dataset)} val images: {result}")
             assert result["map50"] > 0.3
+
+            # a wide image letterboxed into the square input, whose boxes come back to the image without the padding
+            letterbox = Compose.build([{"type": "Letterbox"}], (320, 320), MEAN, STD)
+            wide = np.concatenate([image, image], axis=1)
+            detections = Predictor(model, letterbox, device).predict(wide)
+            images, _ = letterbox([(wide, empty, empty)])
+
+            with torch.no_grad():
+                raw = model.head.decode(model(images.to(device)))[0].convert("xyxy")
+
+            # the 640x320 image becomes 320x160 with 80 rows of padding above and below
+            expected = ((raw - raw.new_tensor([0, 0.25, 0, 0.25])) / raw.new_tensor([1, 0.5, 1, 0.5])).clamp(0, 1)
+            expected = expected[(expected[:, 2] > expected[:, 0]) & (expected[:, 3] > expected[:, 1])]
+            print(f"wide image {wide.shape}: {len(detections.scores)} detections mapped back to the image")
+            assert torch.allclose(detections.convert("xyxy"), expected, atol=1e-5)
+            print()
 
     print("ok")
 
