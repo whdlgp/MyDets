@@ -86,7 +86,7 @@ def run_tests(tmp_dir: Path) -> None:
     image = next(images_dir.iterdir())
     run_dir = Path(PROCESS_CONFIG["runs_dir"]) / a
     assert "best map50_95" in capture(lambda: commands.report(a))
-    capture(lambda: commands.predict(a, str(images_dir), num_images=2, device="cpu"))
+    capture(lambda: commands.predict(a, str(images_dir), num_images=2, score_threshold=0.5, device="cpu"))
     assert list((run_dir / "predict").iterdir()) and info(f"predict.{a}").device == "cpu"
     capture(lambda: commands.export_onnx(a, weights=["best_map.pt"]))
     onnx_path = next((run_dir / "export").glob("*.onnx"))

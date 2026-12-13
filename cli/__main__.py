@@ -37,6 +37,7 @@ def main():
     predict.add_argument("--weights", nargs="+", help="weights to draw with, best_loss.pt and best_map.pt by default")
     predict.add_argument("--num-images", type=int, help="number of random images in the grid")
     predict.add_argument("--seed", type=int, help="seed of the random images, the same seed picks the same images")
+    predict.add_argument("--score-threshold", type=float, help="minimum score of the drawn boxes, the default of the engine when not given")
     predict.add_argument("--device", help="device such as cuda:0 or cpu, the default of the engine when not given")
     groups.add_parser("report", help="summarize a training, engine.report").add_argument("name", help="config name of the training")
 
@@ -92,7 +93,7 @@ def main():
         ("schedule", "stop"): lambda: commands.stop_schedule(args.name),
         ("schedule", "list"): commands.list_schedules,
         ("devices", None): commands.list_devices,
-        ("predict", None): lambda: commands.predict(args.name, args.input_path, args.weights, args.num_images, args.seed, args.device),
+        ("predict", None): lambda: commands.predict(args.name, args.input_path, args.weights, args.num_images, args.seed, args.score_threshold, args.device),
         ("report", None): lambda: commands.report(args.name),
         ("onnx", "export"): lambda: commands.export_onnx(args.name, args.weights, args.image_size, args.dynamic, args.opset, args.simplify),
         ("onnx", "verify"): lambda: commands.verify_onnx(args.name, args.onnx_name, args.image_path, args.visualize),

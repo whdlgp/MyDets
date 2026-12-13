@@ -109,7 +109,7 @@ uv run -m cli schedule start night
 ## Predict
 
 ```
-uv run -m cli predict <name> <input> [--weights ...] [--num-images N] [--seed SEED] [--device DEVICE]
+uv run -m cli predict <name> <input> [--weights ...] [--num-images N] [--seed SEED] [--score-threshold T] [--device DEVICE]
 ```
 
 | Input | Output |
@@ -119,6 +119,7 @@ uv run -m cli predict <name> <input> [--weights ...] [--num-images N] [--seed SE
 
 - One result per weights, `best_loss.pt` and `best_map.pt` by default
 - The same seed picks the same images
+- `--score-threshold`: minimum score of the drawn boxes, the predict `score_threshold` of the config by default
 - Saved in `runs/<name>/predict/`
 
 ## Report

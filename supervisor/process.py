@@ -266,7 +266,7 @@ class Trainings:
 class Predictions:
     """Predictions of finished trainings with engine.predict, as processes named predict.<name>."""
 
-    def start(self, name: str, input_path: str, weights: list[str] | None = None, num_images: int | None = None, seed: int | None = None, device: str | None = None) -> None:
+    def start(self, name: str, input_path: str, weights: list[str] | None = None, num_images: int | None = None, seed: int | None = None, score_threshold: float | None = None, device: str | None = None) -> None:
         """Start drawing the detections of a training in the background.
 
         Args:
@@ -275,11 +275,12 @@ class Predictions:
             weights: weights files of the training to draw with, such as best_map.pt. None for the default of the engine.
             num_images: number of random images in the grid. None for the default of the engine.
             seed: seed of the random images. None for the default of the engine.
+            score_threshold: minimum score of the drawn boxes. None for the default of the engine.
             device: device to run on, refused while another process uses it. None for the default of the engine.
         """
         output = find_output(name)
         check_files(output.path, weights or [])
-        options = [*option("--weights", weights), *option("--num-images", num_images), *option("--seed", seed)]
+        options = [*option("--weights", weights), *option("--num-images", num_images), *option("--seed", seed), *option("--score-threshold", score_threshold)]
         Processes().start(f"predict.{name}", ["-m", "engine.predict", str(output.path), input_path, *options], device)
 
 

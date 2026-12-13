@@ -30,7 +30,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run python -m engine.predict <output_dir> <image or image_dir> [--weights ...] [--num-images N] [--seed S] [--device D]",
+        "usage: uv run python -m engine.predict <output_dir> <image or image_dir> [--weights ...] [--num-images N] [--seed S] [--score-threshold T] [--device D]",
         "",
         "output_dir",
         *[f"├─ {name}" for name in CONFIG["weights"]],
@@ -43,7 +43,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
 def main():
     """Draw the detections of the best models of a training on one image, or on random images of a folder as a grid.
 
-    Usage: uv run python -m engine.predict <output_dir> <image or image_dir> [--weights best_map.pt] [--num-images 16] [--seed 0] [--device cuda:1]
+    Usage: uv run python -m engine.predict <output_dir> <image or image_dir> [--weights best_map.pt] [--num-images 16] [--seed 0] [--score-threshold 0.3] [--device cuda:1]
     Saved in <output_dir>/predict/ with the weights name at the end.
     """
     # read the arguments
@@ -56,6 +56,7 @@ def main():
     )
     parser.add_argument("--num-images", type=int, default=CONFIG["num_images"], help="number of random images in the grid")
     parser.add_argument("--seed", type=int, default=CONFIG["seed"], help="seed of the random images, the same seed picks the same images")
+    parser.add_argument("--score-threshold", type=float, help="minimum score of the drawn boxes, the predict score_threshold of the training config by default")
     parser.add_argument("--device", help="torch device such as cuda:1 or cpu, the first gpu when available by default")
     args = parser.parse_args()
 
@@ -77,6 +78,8 @@ def main():
     names = output.names.read_text().splitlines()
     common = reader.settings(CommonSettings, "common")
     settings = reader.settings(PredictSettings, "predict")
+    if args.score_threshold is not None:
+        settings.score_threshold = args.score_threshold
     transform = Compose.build(settings.transforms, tuple(common.image_size), tuple(common.mean), tuple(common.std))
     device = Device(args.device).torch_device
 

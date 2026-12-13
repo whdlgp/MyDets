@@ -70,7 +70,7 @@ def list_devices() -> None:
     ...
 
 
-def predict(name: str, input_path: str, weights: list[str] | None = ..., num_images: int | None = ..., seed: int | None = ..., device: str | None = ...) -> None:
+def predict(name: str, input_path: str, weights: list[str] | None = ..., num_images: int | None = ..., seed: int | None = ..., score_threshold: float | None = ..., device: str | None = ...) -> None:
     """Draw the detections of a finished training with engine.predict, and print its output until it ends.
 
     Args:
@@ -79,6 +79,7 @@ def predict(name: str, input_path: str, weights: list[str] | None = ..., num_ima
         weights: weights to draw with. None for the default of the engine.
         num_images: number of random images in the grid. None for the default of the engine.
         seed: seed of the random images. None for the default of the engine.
+        score_threshold: minimum score of the drawn boxes. None for the default of the engine.
         device: device to run on, refused while another process uses it. None for the default of the engine.
     """
     ...

@@ -1,13 +1,14 @@
 from pathlib import Path
 
 from nicegui import ui
+from ruamel.yaml import YAML
 
 from supervisor.process import Predictions
 from webui.common.components import Section, empty_card, image_view, primary_button, secondary_button
 from webui.common.devices import list_device_users
 from webui.common.images import ImagePicker
 from webui.common.jobs import Job
-from webui.common.runs import list_dataset_images, list_weights, output_dir, run_url
+from webui.common.runs import list_dataset_images, list_weights, output_dir, read_run_config, run_url
 from webui.common.watch import Watcher
 
 CONFIG = {
@@ -58,8 +59,10 @@ class PredictPanel:
         Watcher(list_free_devices, self.update_devices, self.device.options)
 
     def draw_settings(self) -> None:
-        """Draw the weights, the number of images, the seed and the device, with the output of the last run."""
+        """Draw the weights, the number of images, the seed, the score threshold and the device, with the output of the last run."""
         free = list_free_devices()
+        config = YAML(typ="safe").load(read_run_config(self.name))
+        score_threshold = config.get("predict", {}).get("score_threshold")
 
         with Section("Settings", "Used by the grid and by the single image"):
             with ui.row().classes("w-full items-end gap-6"):
@@ -69,6 +72,7 @@ class PredictPanel:
 
                 self.num_images = ui.number("Images", value=CONFIG["num_images"], min=1, precision=0).classes("w-28")
                 self.seed = ui.number("Seed", value=CONFIG["seed"], min=0, precision=0).classes("w-28")
+                self.score_threshold = ui.number("Score", value=score_threshold, min=0, max=1, step=0.05, precision=2).classes("w-28")
                 self.device = ui.select(free, label="Device", value=free[0] if free else None).classes("w-36")
 
             self.job_area = ui.column().classes("w-full")
@@ -140,7 +144,7 @@ class PredictPanel:
             ui.notify("Choose the weights, a free device and an image first", type="warning")
             return
 
-        self.job.run(lambda: Predictions().start(self.name, str(input_path), weights, int(self.num_images.value), int(self.seed.value), self.device.value), f"Predicting with {', '.join(weights)}")
+        self.job.run(lambda: Predictions().start(self.name, str(input_path), weights, int(self.num_images.value), int(self.seed.value), self.score_threshold.value, self.device.value), f"Predicting with {', '.join(weights)}")
 
     def predict_grid(self) -> None:
         """Draw the grid of the current seed."""
