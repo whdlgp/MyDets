@@ -67,8 +67,8 @@ model:
 
 | Part | Implementations |
 | --- | --- |
-| Backbone | `CSPDarknet53Tiny`, `CSPDarknet53TinyLike` |
-| Neck | `PAFPNLike` |
+| Backbone | `CSPDarknet53Tiny`, `CSPDarknet53TinyLike`, `CSPNeXtLike` |
+| Neck | `PAFPNLike`, `CSPNeXtPAFPN` |
 | Head | `RTMDetSepNormLike` |
 
 To add one, subclass `Backbone`, `Neck` or `Head` in `engine/models/base.py` and register it in `engine/models/builder.py`.
@@ -112,7 +112,7 @@ uv run -m cli dataset summary <name>
 | CSP | [CSPNet: A New Backbone that can Enhance Learning Capability of CNN](https://arxiv.org/abs/1911.11929) |
 | Mosaic | [YOLOv4: Optimal Speed and Accuracy of Object Detection](https://arxiv.org/abs/2004.10934) |
 | PAFPN | [Path Aggregation Network for Instance Segmentation](https://arxiv.org/abs/1803.01534) |
-| RTMDet head | [RTMDet: An Empirical Study of Designing Real-Time Object Detectors](https://arxiv.org/abs/2212.07784) |
+| RTMDet head, CSPNeXt, CSPNeXt-PAFPN | [RTMDet: An Empirical Study of Designing Real-Time Object Detectors](https://arxiv.org/abs/2212.07784) |
 | Task-aligned assigner | [TOOD: Task-aligned One-stage Object Detection](https://arxiv.org/abs/2108.07755) |
 
 ## License
