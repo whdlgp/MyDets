@@ -9,17 +9,17 @@ class Builder:
     backbones: list[type[Backbone]]
     necks: list[type[Neck]]
     heads: list[type[Head]]
-    activations: dict[str, type[nn.Module]]
+    activations: list[type[nn.Module]]
 
     def __init__(self) -> None:
-        """Initialize the builder with the implemented classes and the activations "gelu", "relu" and "silu"."""
+        """Initialize the builder with the implemented classes and the activations."""
         ...
 
     def build(self, config: dict, num_classes: int) -> Detector:
         """Build a detector from the model section of a config.
 
         Args:
-            config: model section with the backbone, neck and head sections, each with a type and optional args.
+            config: model section with the backbone, neck and head blocks, each with a type and optional args.
             num_classes: number of object classes, from the dataset.
 
         Returns:

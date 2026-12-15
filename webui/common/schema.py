@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from dataclasses import MISSING, dataclass
+from functools import partial
 import dataclasses
 import inspect
 import re
@@ -22,7 +24,6 @@ class Field:
     default: object
     required: bool
     help: str
-    choices: list[str] | None
 
 
 def parse_docstring(docstring: str | None, section: str) -> dict[str, str]:
@@ -57,6 +58,14 @@ def parse_docstring(docstring: str | None, section: str) -> dict[str, str]:
             descriptions[name] += " " + line.strip()
 
     return descriptions
+
+
+def describe_activation(activation: Callable) -> dict:
+    """Write an activation default as its config block, such as {"type": "LeakyReLU", "args": {"negative_slope": 0.1}}."""
+    if isinstance(activation, partial):
+        return {"type": activation.func.__name__, "args": dict(activation.keywords)}
+
+    return {"type": activation.__name__}
 
 
 def format_annotation(annotation: object) -> str:
@@ -104,7 +113,7 @@ class Schema:
             else:
                 default = setting.default_factory()
 
-            infos.append(Field(setting.name, format_annotation(setting.type), default, required, helps.get(setting.name, ""), None))
+            infos.append(Field(setting.name, format_annotation(setting.type), default, required, helps.get(setting.name, "")))
 
         return infos
 
@@ -112,13 +121,12 @@ class Schema:
         """Describe the constructor arguments of a class from its signature and the Args of its docstring, without the connecting args.
 
         Args:
-            cls: registered class, such as a backbone or a transform.
+            cls: registered class, such as a backbone, a transform or an activation.
 
         Returns:
             Argument of the form, in the constructor order.
         """
         helps = parse_docstring(cls.__init__.__doc__, "Args")
-        names = {value: key for key, value in self.activations.items()}
         infos = []
 
         for param in list(inspect.signature(cls.__init__).parameters.values())[1:]:
@@ -127,16 +135,14 @@ class Schema:
 
             required = param.default is inspect.Parameter.empty
             default = None if required else param.default
-            choices = None
 
-            # the config names an activation by its key, and has lists for tuples
-            if param.name.endswith("activation"):
-                default = names.get(default, default)
-                choices = list(self.activations)
+            # the config writes an activation as a block, and has lists for tuples
+            if param.name.endswith("activation") and not required:
+                default = describe_activation(default)
             elif isinstance(default, tuple):
                 default = list(default)
 
-            infos.append(Field(param.name, format_annotation(param.annotation), default, required, helps.get(param.name, ""), choices))
+            infos.append(Field(param.name, format_annotation(param.annotation), default, required, helps.get(param.name, "")))
 
         return infos
 
@@ -161,14 +167,17 @@ class Schema:
             if field is None:
                 continue
 
+            # an activation is a block with its own type and args
+            if key.endswith("activation"):
+                problems += self.check_block(f"{where}.{key}", value, self.activations)
+                continue
+
             expected = CONFIG["types"].get(field.annotation)
 
             # bool is an int in python, but not in a config
             wrong_type = expected and (not isinstance(value, expected) or (isinstance(value, bool) and bool not in expected))
 
-            if field.choices and value not in field.choices:
-                problems.append(f"{where}.{key}: {value} is not one of {field.choices}")
-            elif wrong_type:
+            if wrong_type:
                 problems.append(f"{where}.{key}: expected {field.annotation}, got {value!r}")
             elif field.annotation.startswith(("list", "tuple")) and not isinstance(value, list):
                 problems.append(f"{where}.{key}: expected a list, got {value!r}")

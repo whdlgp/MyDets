@@ -51,8 +51,6 @@ class FieldInput:
                     options = [value, *options]
 
                 self.widget = ui.select(options, label=label, value=value or None, with_input=True, new_value_mode="add-unique", clearable=True, on_change=self.write_event)
-            elif field.choices:
-                self.widget = ui.select(field.choices, label=label, value=value, on_change=self.write_event)
             elif field.annotation == "bool":
                 self.widget = ui.switch(label, value=bool(value), on_change=self.write_event)
             elif field.annotation == "int":
@@ -166,7 +164,7 @@ class ConfigForm:
                 choice.set_enabled(self.editable)
 
                 if block.get("type") in classes:
-                    self.draw_args(block, classes[block["type"]])
+                    self.draw_args(block, classes[block["type"]], self.on_change)
 
     def draw_transforms(self, values: dict, field: Field) -> None:
         """Draw a list of transforms that can be added, ordered and removed, each with its args."""
@@ -209,18 +207,45 @@ class ConfigForm:
                     icon_button("delete_outline", "Remove", lambda: self.remove(blocks, index))
 
             if cls:
-                self.draw_args(block, cls)
+                self.draw_args(block, cls, self.on_change)
 
-    def draw_args(self, block: dict, cls: type) -> None:
-        """Draw the constructor args of a block on a grid."""
+    def draw_args(self, block: dict, cls: type, on_change: Callable[[], Any]) -> None:
+        """Draw the constructor args of a block on a grid, and its activations under it.
+
+        Args:
+            block: block whose args take the values.
+            cls: class of the block.
+            on_change: function called after a value changed.
+        """
         args = self.schema.describe_class(cls)
+        plain = [field for field in args if not field.name.endswith("activation")]
 
-        if not args:
-            return
+        if plain:
+            with ui.grid(columns=2).classes("w-full gap-x-6 gap-y-4"):
+                for field in plain:
+                    FieldInput(block.get("args", {}), field, self.editable, on_change, block)
 
-        with ui.grid(columns=2).classes("w-full gap-x-6 gap-y-4"):
-            for field in args:
-                FieldInput(block.get("args", {}), field, self.editable, self.on_change, block)
+        for field in args:
+            if field.name.endswith("activation"):
+                self.draw_activation(block, field)
+
+    def draw_activation(self, block: dict, field: Field) -> None:
+        """Draw an activation arg as a block with its type and its args, showing the default until it changes.
+
+        Args:
+            block: block whose args take the activation.
+            field: activation arg of the block.
+        """
+        activation = block.get("args", {}).get(field.name) or field.default
+        classes = {cls.__name__: cls for cls in self.schema.activations}
+
+        with ui.column().classes("box w-full gap-3"):
+            ui.label(field.name).classes("box-kind")
+            choice = ui.select(list(classes), label="type", value=activation.get("type"), on_change=lambda e: self.retype_activation(block, field.name, activation, e.value)).classes("w-72")
+            choice.set_enabled(self.editable)
+
+            if activation.get("type") in classes:
+                self.draw_args(activation, classes[activation["type"]], lambda: self.change_activation(block, field.name, activation))
 
     # structure
 
@@ -229,6 +254,16 @@ class ConfigForm:
         block["type"] = name
         block.pop("args", None)
         self.redraw()
+
+    def change_activation(self, block: dict, name: str, activation: dict) -> None:
+        """Write an activation into the args of its block after one of its args changed."""
+        block.setdefault("args", {})[name] = activation
+        self.on_change()
+
+    def retype_activation(self, block: dict, name: str, activation: dict, kind: str) -> None:
+        """Write an activation into the args of its block with a new type, whose args do not apply to it."""
+        block.setdefault("args", {})[name] = activation
+        self.retype(activation, kind)
 
     def add(self, blocks: list, name: str) -> None:
         """Add a transform at the end of a list."""

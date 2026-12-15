@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from torch import Tensor, nn
 
 from ..base import Backbone
@@ -6,12 +8,12 @@ from ..base import Backbone
 class BasicBackbone(Backbone):
     """Plain convolution stages, each halving the resolution, and the basic example of a backbone."""
 
-    def __init__(self, widths: tuple[int, ...] = (16, 32, 64, 128, 128), activation: type[nn.Module] = nn.ReLU) -> None:
+    def __init__(self, widths: tuple[int, ...] = (16, 32, 64, 128, 128), activation: Callable[..., nn.Module] = nn.ReLU) -> None:
         """Initialize the backbone.
 
         Args:
             widths: output channels of each stage, where every stage halves the resolution. Defaults to (16, 32, 64, 128, 128).
-            activation: activation class. Defaults to nn.ReLU.
+            activation: function that creates the activation, such as an activation class. Defaults to nn.ReLU.
         """
         super().__init__()
         layers = []

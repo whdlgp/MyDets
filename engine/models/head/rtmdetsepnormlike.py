@@ -1,10 +1,12 @@
 # based on: RTMDet head (shared convs, norm per level), TOOD assigner
 # differences:
-#   - activation: LeakyReLU (original SiLU)
+#   - activation: LeakyReLU by default (original SiLU)
 #   - norm: gn (default) or bn (original bn)
 #   - assigner: TOOD-style task-aligned (original dynamic soft label)
 #   - decode: boxes without area are dropped
 
+from collections.abc import Callable
+from functools import partial
 import math
 
 import torch
@@ -61,7 +63,8 @@ class RTMDetSepNormLike(Head):
     def __init__(
         self, in_channels: list[int], in_strides: list[int], num_classes: int,
         norm: str = "gn", alpha: float = 1.0, beta: float = 6.0, top_k: int = 13,
-        qfl_beta: float = 2.0, cls_weight: float = 1.0, box_weight: float = 2.0
+        qfl_beta: float = 2.0, cls_weight: float = 1.0, box_weight: float = 2.0,
+        activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
     ) -> None:
         """Initialize the head.
 
@@ -76,6 +79,7 @@ class RTMDetSepNormLike(Head):
             qfl_beta: exponent of the quality focal loss. Defaults to 2.0.
             cls_weight: weight of the quality focal loss. Defaults to 1.0.
             box_weight: weight of the GIoU loss. Defaults to 2.0.
+            activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         super().__init__(in_channels, in_strides, num_classes)
 
@@ -101,7 +105,7 @@ class RTMDetSepNormLike(Head):
         self.reg_norms2 = nn.ModuleList([make_norm(norm, channels) for _ in in_channels])
         self.cls_preds = nn.ModuleList([nn.Conv2d(channels, num_classes, 1) for _ in in_channels])
         self.reg_preds = nn.ModuleList([nn.Conv2d(channels, 4, 1) for _ in in_channels])
-        self.act = nn.LeakyReLU(0.1)
+        self.act = activation()
 
         # initialization
         for module in self.modules():

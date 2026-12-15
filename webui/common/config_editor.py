@@ -96,6 +96,11 @@ class ConfigEditor:
         model = self.data.get("model") or {}
         blocks = [model.get(part) for part in SCHEMA_CONFIG["model_parts"]]
 
+        # the activations in the args of the model parts are blocks too
+        for block in list(blocks):
+            if isinstance(block, dict) and isinstance(block.get("args"), dict):
+                blocks += [value for key, value in block["args"].items() if key.endswith("activation")]
+
         for section in self.data.values():
             if not isinstance(section, dict):
                 continue

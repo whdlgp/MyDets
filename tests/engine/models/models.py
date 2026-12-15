@@ -135,8 +135,8 @@ def check_head() -> None:
 
 
 CONFIG = {
-    "backbone": {"type": "BasicBackbone", "args": {"widths": [8, 16, 32], "activation": "silu"}},
-    "neck": {"type": "BasicNeck", "args": {"out_channels": 24}},
+    "backbone": {"type": "BasicBackbone", "args": {"widths": [8, 16, 32], "activation": {"type": "SiLU"}}},
+    "neck": {"type": "BasicNeck", "args": {"out_channels": 24, "activation": {"type": "LeakyReLU", "args": {"negative_slope": 0.2}}}},
     "head": {"type": "BasicHead", "args": {"top_k": 7}}
 }
 
@@ -164,7 +164,7 @@ def check_builder() -> None:
     backbones = [c.__name__ for c in builder.backbones]
     necks = [c.__name__ for c in builder.necks]
     heads = [c.__name__ for c in builder.heads]
-    print("implementations:", backbones, necks, heads, "activations:", list(builder.activations))
+    print("implementations:", backbones, necks, heads, "activations:", [c.__name__ for c in builder.activations])
 
     # the modules are built from the config and connected in order
     detector = builder.build(CONFIG, 3)
@@ -177,11 +177,12 @@ def check_builder() -> None:
     assert neck.in_channels == backbone.out_channels == [32] and neck.in_strides == backbone.out_strides == [8]
     assert head.in_channels == neck.out_channels == [24] and head.in_strides == neck.out_strides == [8] and head.num_classes == 3 and head.top_k == 7
 
-    # the list of yaml became the tuple, and the name of the activation became the class
+    # the list of yaml became the tuple, and each activation block became its class with its args
     convs = sum(isinstance(m, nn.Conv2d) for m in backbone.modules())
     silu = sum(isinstance(m, nn.SiLU) for m in backbone.modules())
-    print(f"widths [8, 16, 32] -> {convs} convolutions, SiLU modules {silu}")
-    assert convs == 3 and silu == 3
+    slopes = [m.negative_slope for m in neck.modules() if isinstance(m, nn.LeakyReLU)]
+    print(f"widths [8, 16, 32] -> {convs} convolutions, SiLU modules {silu}, LeakyReLU slopes of the neck {slopes}")
+    assert convs == 3 and silu == 3 and slopes == [0.2]
 
     # the detector runs from the images to the raw outputs
     outputs = detector(torch.randn(2, 3, 64, 96))
@@ -195,11 +196,11 @@ def check_builder() -> None:
 
     # wrong names are refused with the choices
     unknown_type = raises(builder, CONFIG | {"neck": {"type": "NoSuchNeck"}})
-    unknown_activation = raises(builder, CONFIG | {"backbone": {"type": "BasicBackbone", "args": {"activation": "mish"}}})
+    unknown_activation = raises(builder, CONFIG | {"backbone": {"type": "BasicBackbone", "args": {"activation": {"type": "Mish"}}}})
     print("unknown type:", unknown_type)
     print("unknown activation:", unknown_activation)
-    assert "unknown neck type NoSuchNeck" in unknown_type and "BasicNeck" in unknown_type
-    assert "unknown backbone activation mish" in unknown_activation and "silu" in unknown_activation
+    assert "unknown type NoSuchNeck" in unknown_type and "BasicNeck" in unknown_type
+    assert "unknown type Mish" in unknown_activation and "SiLU" in unknown_activation
 
     # a class of a user is built after it is added to the builder
     builder.backbones.append(ThinBackbone)

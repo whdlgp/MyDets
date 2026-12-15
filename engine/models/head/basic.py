@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
@@ -15,7 +17,7 @@ class BasicHead(Head):
 
     def __init__(
         self, in_channels: list[int], in_strides: list[int], num_classes: int,
-        top_k: int = 20, activation: type[nn.Module] = nn.ReLU
+        top_k: int = 20, activation: Callable[..., nn.Module] = nn.ReLU
     ) -> None:
         """Initialize the head.
 
@@ -24,7 +26,7 @@ class BasicHead(Head):
             in_strides: stride of each input feature map.
             num_classes: number of object classes.
             top_k: maximum number of detections of an image. Defaults to 20.
-            activation: activation class. Defaults to nn.ReLU.
+            activation: function that creates the activation, such as an activation class. Defaults to nn.ReLU.
         """
         super().__init__(in_channels, in_strides, num_classes)
 

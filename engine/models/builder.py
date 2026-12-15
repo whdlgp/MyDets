@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from functools import partial
+
 from torch import nn
 
 from .base import Backbone, Detector, Head, Neck
@@ -14,65 +17,54 @@ class Builder:
     """Builds a detector from the model section of a config."""
 
     def __init__(self) -> None:
-        """Initialize the builder with the implemented classes and the activations "gelu", "relu" and "silu"."""
-        # implementations, listed by class
+        """Initialize the builder with the implemented classes and the activations."""
+        # implementations and activations, listed by class
         self.backbones: list[type[Backbone]] = [BasicBackbone, CSPDarknet53TinyLike, CSPDarknet53Tiny]
         self.necks: list[type[Neck]] = [BasicNeck, PAFPNLike]
         self.heads: list[type[Head]] = [BasicHead, RTMDetSepNormLike]
-        self.activations = {
-            "gelu": nn.GELU,
-            "relu": nn.ReLU,
-            "silu": nn.SiLU
-        }
+        self.activations: list[type[nn.Module]] = [nn.GELU, nn.LeakyReLU, nn.ReLU, nn.SiLU]
 
     def build(self, config: dict, num_classes: int) -> Detector:
         """Build a detector from the model section of a config.
 
         Args:
-            config: model section with the backbone, neck and head sections, each with a type and optional args.
+            config: model section with the backbone, neck and head blocks, each with a type and optional args.
             num_classes: number of object classes, from the dataset.
 
         Returns:
             Detector with the backbone, neck and head connected in order.
         """
-        backbone = self.build_module(self.backbones, "backbone", config["backbone"])
-        neck = self.build_module(self.necks, "neck", config["neck"], backbone.out_channels, backbone.out_strides)
-        head = self.build_module(self.heads, "head", config["head"], neck.out_channels, neck.out_strides, num_classes)
+        backbone = self.bind(self.backbones, config["backbone"])()
+        neck = self.bind(self.necks, config["neck"])(backbone.out_channels, backbone.out_strides)
+        head = self.bind(self.heads, config["head"])(neck.out_channels, neck.out_strides, num_classes)
         return Detector(backbone, neck, head)
 
-    def build_module(self, registry: list[type], section: str, config: dict, *connecting_args: list[int] | int) -> nn.Module:
-        """Build a backbone, neck or head from its config section.
+    def bind(self, registry: list[type], block: dict) -> Callable[..., nn.Module]:
+        """Find the class of a config block and bind its args, without creating the module.
 
         Args:
-            registry: registered classes of the section.
-            section: name of the config section, for the error messages.
-            config: config section with the type and optional args.
-            connecting_args: connecting args from the previous module, in the constructor order.
+            registry: classes that the type of the block may name.
+            block: config block with the type and optional args.
 
         Returns:
-            Module of the type, built with the connecting args and the converted args.
+            Class of the type with the args bound, called with the connecting args if it has any.
         """
-        # find the class of the type
-        name = config["type"]
         classes = {cls.__name__: cls for cls in registry}
 
-        if name not in classes:
-            raise ValueError(f"unknown {section} type {name}, expected one of {list(classes)}")
+        if block["type"] not in classes:
+            raise ValueError(f"unknown type {block['type']}, expected one of {list(classes)}")
 
-        # convert the args to the constructor arguments
         args = {}
 
-        for key, value in (config.get("args") or {}).items():
+        for key, value in (block.get("args") or {}).items():
             # yaml has no tuple, and the sequence options of the implementations are tuples
             if isinstance(value, list):
                 value = tuple(value)
 
+            # an activation is a block of its own, created again by each layer
             if key.endswith("activation"):
-                if value not in self.activations:
-                    raise ValueError(f"unknown {section} {key} {value}, expected one of {list(self.activations)}")
-
-                value = self.activations[value]
+                value = self.bind(self.activations, value)
 
             args[key] = value
 
-        return classes[name](*connecting_args, **args)
+        return partial(classes[block["type"]], **args)

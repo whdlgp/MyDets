@@ -5,6 +5,9 @@
 #   - stage bottleneck: 5x5 depthwise, 1x1 expand, 1x1 reduce, residual, 1x1
 #   - norm: gn (default) or bn
 
+from collections.abc import Callable
+from functools import partial
+
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
@@ -32,9 +35,12 @@ def make_norm(norm: str, channels: int) -> nn.Module:
 
 
 class ConvNormAct(nn.Sequential):
-    """Convolution without bias, normalization and LeakyReLU."""
+    """Convolution without bias, normalization and activation."""
 
-    def __init__(self, in_channels: int, out_channels: int, kernel_size: int, stride: int = 1, norm: str = "gn") -> None:
+    def __init__(
+        self, in_channels: int, out_channels: int, kernel_size: int, stride: int = 1, norm: str = "gn",
+        activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
+    ) -> None:
         """Initialize the layers.
 
         Args:
@@ -43,15 +49,19 @@ class ConvNormAct(nn.Sequential):
             kernel_size: kernel size of the convolution, padded by half of it.
             stride: stride of the convolution. Defaults to 1.
             norm: "gn" or "bn". Defaults to "gn".
+            activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         conv = nn.Conv2d(in_channels, out_channels, kernel_size, stride, kernel_size // 2, bias=False)
-        super().__init__(conv, make_norm(norm, out_channels), nn.LeakyReLU(0.1))
+        super().__init__(conv, make_norm(norm, out_channels), activation())
 
 
 class DepthwiseBottleneck(nn.Module):
     """Depthwise convolution, a 1x1 expansion with a residual, and a 1x1 convolution to the output channels."""
 
-    def __init__(self, channels: int, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4) -> None:
+    def __init__(
+        self, channels: int, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4,
+        activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
+    ) -> None:
         """Initialize the layers.
 
         Args:
@@ -59,15 +69,16 @@ class DepthwiseBottleneck(nn.Module):
             norm: "gn" or "bn". Defaults to "gn".
             depthwise_kernel_size: kernel size of the depthwise convolution. Defaults to 5.
             bottleneck_expansion: channel ratio of the 1x1 expansion. Defaults to 4.
+            activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         super().__init__()
         half = channels // 2
         self.depthwise = nn.Conv2d(half, half, depthwise_kernel_size, padding=depthwise_kernel_size // 2, groups=half, bias=False)
         self.norm = make_norm(norm, half)
         self.expand = nn.Conv2d(half, half * bottleneck_expansion, 1, bias=False)
-        self.act = nn.LeakyReLU(0.1)
+        self.act = activation()
         self.reduce = nn.Conv2d(half * bottleneck_expansion, half, 1, bias=False)
-        self.out = ConvNormAct(half, channels, 1, norm=norm)
+        self.out = ConvNormAct(half, channels, 1, norm=norm, activation=activation)
 
     def forward(self, x: Tensor) -> Tensor:
         """Compute the bottleneck.
@@ -86,7 +97,10 @@ class DepthwiseBottleneck(nn.Module):
 class Stage(nn.Module):
     """Stage that splits y in two halves, runs the bottleneck on the back half and concatenates."""
 
-    def __init__(self, in_channels: int, channels: int, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4, pool: bool = True) -> None:
+    def __init__(
+        self, in_channels: int, channels: int, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4, pool: bool = True,
+        activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
+    ) -> None:
         """Initialize the layers.
 
         Args:
@@ -96,11 +110,12 @@ class Stage(nn.Module):
             depthwise_kernel_size: kernel size of the depthwise convolution of the bottleneck. Defaults to 5.
             bottleneck_expansion: channel ratio of the 1x1 expansion of the bottleneck. Defaults to 4.
             pool: whether to halve the resolution with a 2x2 max pool at the end. Defaults to True.
+            activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         super().__init__()
         self.channels = channels
-        self.conv = ConvNormAct(in_channels, channels, 3, norm=norm)
-        self.bottleneck = DepthwiseBottleneck(channels, norm, depthwise_kernel_size, bottleneck_expansion)
+        self.conv = ConvNormAct(in_channels, channels, 3, norm=norm, activation=activation)
+        self.bottleneck = DepthwiseBottleneck(channels, norm, depthwise_kernel_size, bottleneck_expansion, activation)
         self.pool = nn.MaxPool2d(2, 2, ceil_mode=True) if pool else nn.Identity()
 
     def forward(self, x: Tensor) -> tuple[Tensor, Tensor]:
@@ -120,7 +135,10 @@ class Stage(nn.Module):
 class PAFPNLike(Neck):
     """Top-down and bottom-up paths that concatenate, with a lateral 1x1 convolution on every input and the stage without pooling."""
 
-    def __init__(self, in_channels: list[int], in_strides: list[int], out_channels: int = 128, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4) -> None:
+    def __init__(
+        self, in_channels: list[int], in_strides: list[int], out_channels: int = 128, norm: str = "gn", depthwise_kernel_size: int = 5, bottleneck_expansion: int = 4,
+        activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
+    ) -> None:
         """Initialize the neck.
 
         Args:
@@ -130,16 +148,17 @@ class PAFPNLike(Neck):
             norm: "gn" or "bn" for every normalization. Defaults to "gn".
             depthwise_kernel_size: kernel size of the depthwise convolution of the bottleneck. Defaults to 5.
             bottleneck_expansion: channel ratio of the 1x1 expansion of the bottleneck. Defaults to 4.
+            activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         super().__init__(in_channels, in_strides)
-        self.laterals = nn.ModuleList([ConvNormAct(channels, out_channels, 1, norm=norm) for channels in in_channels])
+        self.laterals = nn.ModuleList([ConvNormAct(channels, out_channels, 1, norm=norm, activation=activation) for channels in in_channels])
 
         # one stage per merge, on the concatenation of two maps
         merges = len(in_channels) - 1
         stage_args = (2 * out_channels, out_channels // 2, norm, depthwise_kernel_size, bottleneck_expansion)
-        self.top_down = nn.ModuleList([Stage(*stage_args, pool=False) for _ in range(merges)])
-        self.downs = nn.ModuleList([ConvNormAct(out_channels, out_channels, 3, 2, norm) for _ in range(merges)])
-        self.bottom_up = nn.ModuleList([Stage(*stage_args, pool=False) for _ in range(merges)])
+        self.top_down = nn.ModuleList([Stage(*stage_args, pool=False, activation=activation) for _ in range(merges)])
+        self.downs = nn.ModuleList([ConvNormAct(out_channels, out_channels, 3, 2, norm, activation) for _ in range(merges)])
+        self.bottom_up = nn.ModuleList([Stage(*stage_args, pool=False, activation=activation) for _ in range(merges)])
         self.out_channels = [out_channels] * len(in_channels)
         self.out_strides = list(in_strides)
 
