@@ -85,11 +85,12 @@ def predict(name: str, input_path: str, weights: list[str] | None = ..., num_ima
     ...
 
 
-def report(name: str) -> None:
+def report(name: str, device: str | None = ...) -> None:
     """Summarize a training with engine.report, and print its output until it ends.
 
     Args:
         name: config name of the training.
+        device: device to measure the inference on, refused while another process uses it. None for the default of the engine.
     """
     ...
 

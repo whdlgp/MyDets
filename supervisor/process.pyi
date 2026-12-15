@@ -144,11 +144,12 @@ class Predictions:
 class Reports:
     """Reports of trainings with engine.report, as processes named report.<name>."""
 
-    def start(self, name: str) -> None:
+    def start(self, name: str, device: str | None = ...) -> None:
         """Start summarizing a training in the background.
 
         Args:
             name: config name of the training.
+            device: device to measure the inference on, refused while another process uses it. None for the default of the engine.
         """
         ...
 

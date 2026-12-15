@@ -4,13 +4,26 @@ from typing import NoReturn
 import argparse
 import csv
 import json
+import statistics
+import time
+
+import torch
+from torch import Tensor
+from torch.utils.flop_counter import FlopCounterMode
 
 from engine.common.dataset import IMAGE_SUFFIXES
+from engine.common.device import Device
 from engine.common.output import OutputDirectory
 from engine.common.reader import Reader
 from engine.common.settings import CommonSettings, TrainSettings
 from engine.common.tree import Tree
+from engine.models.base import Detector
 from engine.models.builder import Builder
+
+CONFIG = {
+    "warmup_runs": 10,
+    "timed_runs": 50
+}
 
 
 def exit_with_usage(error: str | None = None) -> NoReturn:
@@ -21,7 +34,7 @@ def exit_with_usage(error: str | None = None) -> NoReturn:
     """
     lines = [error, ""] if error else []
     lines += [
-        "usage: uv run python -m engine.report <output_dir>",
+        "usage: uv run python -m engine.report <output_dir> [--device D]",
         "",
         "output_dir",
         "├─ config.yaml",
@@ -49,15 +62,43 @@ def describe_module(module_config: dict) -> str:
     return f"{module_config['type']} ({name})" if name else module_config["type"]
 
 
+def measure_inference(detector: Detector, images: Tensor) -> float:
+    """Measure the median time of the forward pass of a batch, after a warmup.
+
+    Args:
+        detector: detector in eval mode on the device of the images.
+        images: input batch.
+
+    Returns:
+        Median time in milliseconds.
+    """
+    times = []
+
+    with torch.no_grad():
+        for i in range(CONFIG["warmup_runs"] + CONFIG["timed_runs"]):
+            start = time.perf_counter()
+            detector(images)
+
+            # the gpu runs asynchronously
+            if images.is_cuda:
+                torch.cuda.synchronize(images.device)
+
+            if i >= CONFIG["warmup_runs"]:
+                times.append(time.perf_counter() - start)
+
+    return statistics.median(times) * 1000
+
+
 def main():
     """Summarize a training in a report, from the files engine.train saved.
 
-    Usage: uv run python -m engine.report <output_dir>
+    Usage: uv run python -m engine.report <output_dir> [--device cuda:1]
     Saved as <output_dir>/report.txt.
     """
     # read the arguments
     parser = argparse.ArgumentParser(description="Summarize a training in a report.")
     parser.add_argument("output_dir", type=Path, help="output directory of engine.train, such as runs/<config name>")
+    parser.add_argument("--device", help="torch device such as cuda:1 or cpu to measure the inference on, the first gpu when available by default")
     args = parser.parse_args()
 
     output = OutputDirectory(args.output_dir)
@@ -84,7 +125,20 @@ def main():
     best_loss = result["best_val_loss"]
     last = log[-1]
     width, height = common.image_size
-    parameters = sum(p.numel() for p in Builder().build(model, len(names)).parameters()) / 1e6
+
+    # size, computation and speed of the model for one image of the input size
+    device = Device(args.device).torch_device
+    detector = Builder().build(model, len(names)).to(device).eval()
+    images = torch.zeros(1, 3, height, width, device=device)
+    parameters = sum(p.numel() for p in detector.parameters()) / 1e6
+
+    with FlopCounterMode(display=False) as counter, torch.no_grad():
+        detector(images)
+
+    # a multiply-accumulate counts as two flops
+    macs = counter.get_total_flops() / 2e9
+    milliseconds = measure_inference(detector, images)
+    device_name = torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu"
 
     # the image counts of the dataset folder now, only when it is still there
     data_rows = [("dataset", f"{train.dataset_dir}, {len(names)} classes")]
@@ -98,7 +152,9 @@ def main():
             ("backbone", describe_module(model["backbone"])),
             ("neck", describe_module(model["neck"])),
             ("head", describe_module(model["head"])),
-            ("parameters", f"{parameters:.1f}M")
+            ("parameters", f"{parameters:.1f}M"),
+            ("computation", f"{macs:.1f} GMACs at {width}x{height}"),
+            ("inference", f"{milliseconds:.1f} ms on {device_name}, batch 1, without decode and NMS")
         ]),
         ("data", data_rows),
         ("training", [

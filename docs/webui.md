@@ -40,7 +40,7 @@ A training has five tabs.
 | Tab | Description |
 | --- | --- |
 | Monitor | Progress, remaining time, losses, mAP charts and console |
-| Results | Epoch and metrics of each best weights file, and the report |
+| Results | Epoch and metrics of each best weights file, and the report made on a chosen device |
 | Predict | Boxes on random val images, or on one image, for each weights file |
 | Export | ONNX export, quantization, verify and inference |
 | Config | The config of the training, which can be copied |

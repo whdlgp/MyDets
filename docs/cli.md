@@ -125,10 +125,13 @@ uv run -m cli predict <name> <input> [--weights ...] [--num-images N] [--seed SE
 ## Report
 
 ```
-uv run -m cli report <name>
+uv run -m cli report <name> [--device DEVICE]
 ```
 
 Model, data, settings, time and best results, saved as `runs/<name>/report.txt`.
+
+- The model part has the parameters, the computation and the inference time of one image of the input size, without decode and NMS
+- `--device`: `cuda:<index>` or `cpu` to measure the inference on, the first GPU by default
 
 ## ONNX
 

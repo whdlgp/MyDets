@@ -85,7 +85,8 @@ def run_tests(tmp_dir: Path) -> None:
     images_dir = dataset_dir / "val" / "images"
     image = next(images_dir.iterdir())
     run_dir = Path(PROCESS_CONFIG["runs_dir"]) / a
-    assert "best map50_95" in capture(lambda: commands.report(a))
+    report = capture(lambda: commands.report(a, device="cpu"))
+    assert "best map50_95" in report and "ms on cpu" in report and info(f"report.{a}").device == "cpu"
     capture(lambda: commands.predict(a, str(images_dir), num_images=2, score_threshold=0.5, device="cpu"))
     assert list((run_dir / "predict").iterdir()) and info(f"predict.{a}").device == "cpu"
     capture(lambda: commands.export_onnx(a, weights=["best_map.pt"]))

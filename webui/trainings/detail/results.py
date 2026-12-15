@@ -1,7 +1,8 @@
 from nicegui import ui
 
 from supervisor.process import Reports
-from webui.common.components import Section, Table, code_view, empty_state, secondary_button
+from webui.common.components import Section, Table, code_view, empty_state
+from webui.common.devices import device_menu
 from webui.common.jobs import Job
 from webui.common.runs import read_report, read_result
 from webui.common.watch import Watcher
@@ -29,7 +30,7 @@ class ResultsPanel:
         report = Section("Report", "report.txt of engine.report")
 
         with report.actions:
-            secondary_button("Make report", "summarize", self.make_report)
+            device_menu("Make report", self.make_report, primary=False)
 
         with report:
             self.report = ui.column().classes("w-full")
@@ -70,6 +71,6 @@ class ResultsPanel:
             else:
                 code_view(text)
 
-    def make_report(self) -> None:
-        """Make the report with engine.report."""
-        self.job.run(lambda: Reports().start(self.name), "Making the report")
+    def make_report(self, device: str) -> None:
+        """Make the report with engine.report, measuring the inference on the chosen device."""
+        self.job.run(lambda: Reports().start(self.name, device), "Making the report")
