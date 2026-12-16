@@ -3,6 +3,7 @@
 #   - activation: LeakyReLU by default (original SiLU)
 #   - norm: gn (default) or bn (original bn)
 #   - assigner: TOOD-style task-aligned (original dynamic soft label)
+#   - box distances (regression): no exp (original exp for m, l and x)
 #   - decode: boxes without area are dropped
 
 from collections.abc import Callable

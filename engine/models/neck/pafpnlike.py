@@ -1,9 +1,11 @@
 # based on: PANet (top-down and bottom-up paths)
 # differences:
-#   - input: 1x1 conv on every level, equal channels
-#   - merge: concat, then a stage without pooling
+#   - input: 1x1 conv with norm and activation on every level (original 1x1 conv only)
+#   - merge: concat, then a stage without pooling (original add, then a 3x3 conv)
+#   - upsample: to the size of the merged level (original 2x)
 #   - stage bottleneck: 5x5 depthwise, 1x1 expand, 1x1 reduce, residual, 1x1
-#   - norm: gn (default) or bn
+#   - activation: LeakyReLU 0.1 by default (original none in the top-down path, ReLU in the bottom-up path)
+#   - norm: gn (default) or bn (original none)
 
 from collections.abc import Callable
 from functools import partial

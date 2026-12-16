@@ -1,8 +1,8 @@
 # based on: CSPDarknet53-tiny
 # differences:
-#   - bottleneck: 5x5 depthwise, 1x1 expand, 1x1 reduce, residual, 1x1
+#   - bottleneck: 5x5 depthwise, 1x1 expand, 1x1 reduce, residual, 1x1 (original two 3x3 convs, concat, 1x1)
 #   - outputs: + stride 8 feature map
-#   - norm: gn (default) or bn
+#   - norm: gn (default) or bn (original bn)
 
 from collections.abc import Callable
 from functools import partial
