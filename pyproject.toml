@@ -1,6 +1,6 @@
 [project]
 name = "mydets"
-version = "0.2.0b2"
+version = "0.3.0b1"
 requires-python = "==3.12.*"
 dependencies = [
     "torch",
