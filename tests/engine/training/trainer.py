@@ -3,7 +3,9 @@ from pathlib import Path
 import csv
 import json
 import tempfile
+import weakref
 
+import psutil
 import torch
 
 from engine.common.checkpoint import Checkpoint
@@ -52,7 +54,7 @@ class SpyLoader:
 
 def build(
     root: Path, directory: Path, epochs: int,
-    device: Device, crash: tuple[int, int] | None = None
+    device: Device, crash: tuple[int, int] | None = None, num_workers: int = 0
 ) -> tuple[Trainer, dict]:
     """Build every part of a training of the fake dataset, as engine/train.py would.
 
@@ -62,15 +64,16 @@ def build(
         epochs: number of epochs to train.
         device: device to train on.
         crash: (epoch, batch) of the train loader where it raises, None to never raise.
+        num_workers: number of worker processes of each loader.
 
     Returns:
         The trainer, and the parts the test looks at: detector, ema and the two train loaders.
     """
     torch.manual_seed(0)
     plain = Compose.build([], (320, 320), MEAN, STD)
-    train = Loader(root / "train", plain, 10, True, 0, False)
-    closed = Loader(root / "train", plain, 10, True, 0, False)
-    val = Loader(root / "val", plain, 10, False, 0, False)
+    train = Loader(root / "train", plain, 10, True, num_workers, False)
+    closed = Loader(root / "train", plain, 10, True, num_workers, False)
+    val = Loader(root / "val", plain, 10, False, num_workers, False)
     detector = Builder().build(CONFIG["model"], 3).to(device.torch_device)
     train_spy = SpyLoader(train, lambda: detector.backbone.frozen, crash)
     closed_spy = SpyLoader(closed, lambda: detector.backbone.frozen)
@@ -181,6 +184,16 @@ def main():
         result = json.loads((smoke_dir / "result.json").read_text())
         print(f"\nresult.json: {list(result)}")
         assert smoke.state == State.DONE and all(torch.isfinite(torch.tensor(list(row.values()))).all() for row in rows)
+
+        # the trainer frees the mosaic loader and its workers when the mosaic closes
+        print("\n6. training of 3 epochs with a worker per loader, mosaic closed for 2\n")
+        workers, parts = build(root, Path(tmp) / "workers", 3, cpu, num_workers=1)
+        mosaic = weakref.ref(parts["train"].loader)
+        del parts
+        workers.fit()
+        children = psutil.Process().children()
+        print(f"\nmosaic loader after fit: {mosaic()}, worker processes of the closed and val loaders: {len(children)}")
+        assert mosaic() is None and len(children) == 2
 
     print("\nok")
 

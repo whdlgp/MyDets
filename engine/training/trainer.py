@@ -87,6 +87,7 @@ class Trainer:
         self.sums = {}
         self.count = 0
         self.step = 0
+        self.steps = 0
         self.started = 0.0
         self.published = 0.0
         self.train_means = {}
@@ -158,14 +159,21 @@ class Trainer:
             if self.model.backbone.frozen != is_frozen:
                 self.model.backbone.freeze(is_frozen)
 
+            # mosaic off for the last close_mosaic_epochs epochs
             is_closed = self.epoch >= self.epochs - self.close_mosaic_epochs
-            loader = self.closed_loader if is_closed else self.train_loader
+            if is_closed:
+                self.train_loader = None
+                loader = self.closed_loader
+            else:
+                loader = self.train_loader
+
             description = f"epoch {self.epoch + 1}/{self.epochs} train"
             self.batches = iter(Progress(loader, description, True))
             self.model.train()
             self.sums = {}
             self.count = 0
             self.step = 0
+            self.steps = len(loader)
             self.started = time.time()
             self.published = float("-inf")
 
@@ -209,7 +217,7 @@ class Trainer:
 
         if now - self.published >= CONFIG["publish_seconds"]:
             means = {name: value.item() / self.count for name, value in self.sums.items()}
-            progress = {"epoch": self.epoch + 1, "epochs": self.epochs, "step": self.step + 1, "steps": len(self.train_loader)}
+            progress = {"epoch": self.epoch + 1, "epochs": self.epochs, "step": self.step + 1, "steps": self.steps}
             self.recorder.state("TRAIN", {**progress, "lr": self.optimizer.param_groups[0]["lr"], **means})
             self.published = now
 

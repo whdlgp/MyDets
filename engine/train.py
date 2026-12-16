@@ -110,6 +110,9 @@ def main():
         recorder, last, best_loss, best_map,
         device, settings.epochs, settings.freeze_epochs, settings.close_mosaic_epochs
     )
+
+    # only the trainer keeps the loaders
+    del train_loader, closed_loader, val_loader
     trainer.fit()
     print(f"\nSaved: {output.path}")
 
