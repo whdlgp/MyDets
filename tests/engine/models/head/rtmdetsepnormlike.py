@@ -1,3 +1,5 @@
+import math
+
 import torch
 from torch import nn
 
@@ -86,6 +88,17 @@ def check_head() -> None:
     print("outputs", {name: tuple(value.shape) for name, value in outputs.items()}, "reg values", [outputs[f"reg_{i}"].unique().tolist() for i in range(3)])
     assert [outputs[f"reg_{i}"].unique().tolist() for i in range(3)] == [[8.0], [16.0], [32.0]]
     assert outputs["cls_0"].shape == (2, 3, 40, 40) and outputs["reg_2"].shape == (2, 4, 10, 10)
+
+    # with the exp option, the distances are the exp of the predictions multiplied by the stride
+    exp_head = RTMDetSepNormLike([128, 128, 128], [8, 16, 32], 3, exp_distances=True)
+
+    for pred in exp_head.reg_preds:
+        nn.init.zeros_(pred.weight)
+        nn.init.constant_(pred.bias, math.log(2.0))
+
+    outputs = exp_head([torch.randn(2, 128, 40 // 2 ** i, 40 // 2 ** i) for i in range(3)])
+    print("exp reg values", [outputs[f"reg_{i}"].unique().tolist() for i in range(3)])
+    assert [outputs[f"reg_{i}"].unique().tolist() for i in range(3)] == [[16.0], [32.0], [64.0]]
 
     # different channels cannot share the convolutions
     try:

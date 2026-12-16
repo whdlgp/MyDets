@@ -3,7 +3,7 @@
 #   - activation: LeakyReLU by default (original SiLU)
 #   - norm: gn (default) or bn (original bn)
 #   - assigner: TOOD-style task-aligned (original dynamic soft label)
-#   - box distances (regression): no exp (original exp for m, l and x)
+#   - box distances (regression): no exp by default (original exp for m, l and x)
 #   - decode: boxes without area are dropped
 
 from collections.abc import Callable
@@ -64,7 +64,7 @@ class RTMDetSepNormLike(Head):
     def __init__(
         self, in_channels: list[int], in_strides: list[int], num_classes: int,
         norm: str = "gn", alpha: float = 1.0, beta: float = 6.0, top_k: int = 13,
-        qfl_beta: float = 2.0, cls_weight: float = 1.0, box_weight: float = 2.0,
+        qfl_beta: float = 2.0, cls_weight: float = 1.0, box_weight: float = 2.0, exp_distances: bool = False,
         activation: Callable[..., nn.Module] = partial(nn.LeakyReLU, negative_slope=0.1)
     ) -> None:
         """Initialize the head.
@@ -80,6 +80,7 @@ class RTMDetSepNormLike(Head):
             qfl_beta: exponent of the quality focal loss. Defaults to 2.0.
             cls_weight: weight of the quality focal loss. Defaults to 1.0.
             box_weight: weight of the GIoU loss. Defaults to 2.0.
+            exp_distances: whether to take the exp of the predicted distances before multiplying the stride. Defaults to False.
             activation: function that creates the activation, such as an activation class. Defaults to partial(nn.LeakyReLU, negative_slope=0.1).
         """
         super().__init__(in_channels, in_strides, num_classes)
@@ -93,6 +94,7 @@ class RTMDetSepNormLike(Head):
         self.qfl_beta = qfl_beta
         self.cls_weight = cls_weight
         self.box_weight = box_weight
+        self.exp_distances = exp_distances
         channels = in_channels[0]
 
         # the convolutions are shared by the levels, and the norms and the predictions are not
@@ -137,7 +139,12 @@ class RTMDetSepNormLike(Head):
             reg = self.act(self.reg_norms1[i](self.reg_conv1(feature)))
             reg = self.act(self.reg_norms2[i](self.reg_conv2(reg)))
             outputs[f"cls_{i}"] = self.cls_preds[i](cls)
-            outputs[f"reg_{i}"] = self.reg_preds[i](reg) * self.in_strides[i]
+            reg = self.reg_preds[i](reg)
+
+            if self.exp_distances:
+                reg = reg.exp()
+
+            outputs[f"reg_{i}"] = reg * self.in_strides[i]
 
         return outputs
 
@@ -242,7 +249,7 @@ class RTMDetSepNormLike(Head):
             picked_boxes = torch.cat(picked_boxes)
             picked_labels = torch.cat(picked_labels)
 
-            # boxes without area come from the distances that sum to zero or less, and are not objects
+            # boxes without area, from the distances that sum to zero or less or from the clamping, are not objects
             valid = (picked_boxes[:, 2] > picked_boxes[:, 0]) & (picked_boxes[:, 3] > picked_boxes[:, 1])
             picked_scores = picked_scores[valid]
             picked_boxes = picked_boxes[valid]
