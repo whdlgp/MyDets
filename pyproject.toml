@@ -8,6 +8,7 @@ dependencies = [
     "ruamel.yaml",
     "matplotlib",
     "numpy",
+    "scipy",
     "opencv-python-headless",
     "faster-coco-eval",
     "onnx",

@@ -10,8 +10,10 @@ from .backbone.cspdarknet53tinylike import CSPDarknet53TinyLike
 from .backbone.cspnextlike import CSPNeXtLike
 from .neck.basic import BasicNeck
 from .neck.cspnextpafpn import CSPNeXtPAFPN
+from .neck.hybridencoder import HybridEncoder
 from .neck.pafpnlike import PAFPNLike
 from .head.basic import BasicHead
+from .head.dfinedecoderlike import DFINEDecoderLike
 from .head.rtmdetsepnormlike import RTMDetSepNormLike
 
 
@@ -22,8 +24,8 @@ class Builder:
         """Initialize the builder with the implemented classes and the activations."""
         # implementations and activations, listed by class
         self.backbones: list[type[Backbone]] = [BasicBackbone, CSPDarknet53TinyLike, CSPDarknet53Tiny, CSPNeXtLike]
-        self.necks: list[type[Neck]] = [BasicNeck, PAFPNLike, CSPNeXtPAFPN]
-        self.heads: list[type[Head]] = [BasicHead, RTMDetSepNormLike]
+        self.necks: list[type[Neck]] = [BasicNeck, PAFPNLike, CSPNeXtPAFPN, HybridEncoder]
+        self.heads: list[type[Head]] = [BasicHead, RTMDetSepNormLike, DFINEDecoderLike]
         self.activations: list[type[nn.Module]] = [nn.GELU, nn.LeakyReLU, nn.ReLU, nn.SiLU]
 
     def build(self, config: dict, num_classes: int) -> Detector:
