@@ -30,7 +30,7 @@ class Trainer:
         self, model: Detector, ema: Ema | None, optimizer: Optimizer, schedule: Schedule,
         train_loader: Loader, closed_loader: Loader, val_loader: Loader,
         recorder: Recorder, last: Checkpoint, best_loss: Checkpoint, best_map: Checkpoint,
-        device: Device, epochs: int, freeze_epochs: int, close_mosaic_epochs: int
+        device: Device, epochs: int, freeze_epochs: int, close_mosaic_epochs: int, clip_grad_norm: float = ...
     ) -> None:
         """Initialize the trainer.
 
@@ -50,6 +50,7 @@ class Trainer:
             epochs: number of epochs to train.
             freeze_epochs: first epochs with the backbone frozen.
             close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
+            clip_grad_norm: maximum norm of the gradients, no clipping when 0. Defaults to 0.0.
         """
         ...
 

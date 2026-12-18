@@ -40,7 +40,7 @@ class Trainer:
         self, model: Detector, ema: Ema | None, optimizer: Optimizer, schedule: Schedule,
         train_loader: Loader, closed_loader: Loader, val_loader: Loader,
         recorder: Recorder, last: Checkpoint, best_loss: Checkpoint, best_map: Checkpoint,
-        device: Device, epochs: int, freeze_epochs: int, close_mosaic_epochs: int
+        device: Device, epochs: int, freeze_epochs: int, close_mosaic_epochs: int, clip_grad_norm: float = 0.0
     ) -> None:
         """Initialize the trainer.
 
@@ -60,6 +60,7 @@ class Trainer:
             epochs: number of epochs to train.
             freeze_epochs: first epochs with the backbone frozen.
             close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
+            clip_grad_norm: maximum norm of the gradients, no clipping when 0. Defaults to 0.0.
         """
         self.model = model
         self.ema = ema
@@ -76,6 +77,7 @@ class Trainer:
         self.epochs = epochs
         self.freeze_epochs = freeze_epochs
         self.close_mosaic_epochs = close_mosaic_epochs
+        self.clip_grad_norm = clip_grad_norm
 
         # progress of the training, where epoch counts the finished epochs
         self.state = State.PREPARE
@@ -200,6 +202,10 @@ class Trainer:
         # update the weights
         self.optimizer.zero_grad(set_to_none=True)
         losses["loss"].backward()
+
+        if self.clip_grad_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.clip_grad_norm)
+
         self.optimizer.step()
         self.schedule.step()
 

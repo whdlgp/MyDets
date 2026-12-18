@@ -33,6 +33,8 @@ class TrainSettings:
         close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
         lr: peak learning rate of AdamW.
         weight_decay: weight decay of AdamW, not applied to norms and biases.
+        backbone_lr_ratio: learning rate of backbone as a ratio of lr.
+        clip_grad_norm: maximum norm of the gradients, no clipping when 0.
         ema: evaluate and save the EMA weights.
         amp: bfloat16 mixed precision, off when the gpu has no bfloat16.
         seed: random seed.
@@ -50,6 +52,8 @@ class TrainSettings:
     close_mosaic_epochs: int = 15
     lr: float = 0.001
     weight_decay: float = 0.05
+    backbone_lr_ratio: float = 1.0
+    clip_grad_norm: float = 0.0
     ema: bool = True
     amp: bool = True
     seed: int = 0

@@ -54,7 +54,7 @@ class SpyLoader:
 
 def build(
     root: Path, directory: Path, epochs: int,
-    device: Device, crash: tuple[int, int] | None = None, num_workers: int = 0
+    device: Device, crash: tuple[int, int] | None = None, num_workers: int = 0, clip_grad_norm: float = 0.0
 ) -> tuple[Trainer, dict]:
     """Build every part of a training of the fake dataset, as engine/train.py would.
 
@@ -65,6 +65,7 @@ def build(
         device: device to train on.
         crash: (epoch, batch) of the train loader where it raises, None to never raise.
         num_workers: number of worker processes of each loader.
+        clip_grad_norm: maximum norm of the gradients, no clipping when 0.
 
     Returns:
         The trainer, and the parts the test looks at: detector, ema and the two train loaders.
@@ -90,7 +91,7 @@ def build(
         detector, ema, optimizer, schedule,
         train_spy, closed_spy, val,
         recorder, last, best_loss, best_map,
-        device, epochs, CONFIG["freeze_epochs"], CONFIG["close_mosaic_epochs"]
+        device, epochs, CONFIG["freeze_epochs"], CONFIG["close_mosaic_epochs"], clip_grad_norm
     )
     return trainer, {"detector": detector, "ema": ema, "train": train_spy, "closed": closed_spy}
 
@@ -194,6 +195,15 @@ def main():
         children = psutil.Process().children()
         print(f"\nmosaic loader after fit: {mosaic()}, worker processes of the closed and val loaders: {len(children)}")
         assert mosaic() is None and len(children) == 2
+
+        # the gradients are clipped to clip_grad_norm before the step
+        print("\n7. training of 1 epoch with clip_grad_norm 0.01\n")
+        clipped, parts = build(root, Path(tmp) / "clip", 1, cpu, clip_grad_norm=0.01)
+        clipped.fit()
+        grads = [p.grad.flatten() for p in parts["detector"].parameters() if p.grad is not None]
+        norm = torch.cat(grads).norm().item()
+        print(f"\ngradient norm of the last step: {norm:.6f}")
+        assert abs(norm - 0.01) < 1e-6
 
     print("\nok")
 

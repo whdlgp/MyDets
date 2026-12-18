@@ -161,6 +161,8 @@ def main():
             ("epochs", f"{len(log)} of {train.epochs}, batch {train.batch_size}, input {width}x{height}"),
             ("schedule", f"warmup {train.warmup_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs}"),
             ("optimizer", f"AdamW, lr {train.lr}, weight decay {train.weight_decay}"),
+            ("backbone lr", f"{train.backbone_lr_ratio} of lr"),
+            ("grad clip", f"max norm {train.clip_grad_norm}" if train.clip_grad_norm > 0 else "off"),
             ("ema / amp", f"{'on' if train.ema else 'off'} / {'on' if train.amp else 'off'}"),
             ("time", str(timedelta(seconds=round(sum(row["time"] for row in log)))))
         ]),
