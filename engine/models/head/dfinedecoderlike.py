@@ -416,7 +416,7 @@ class DFINEDecoderLike(Head):
                 initial = pre_boxes.detach()
 
             corners = self.box_heads[i](queries + previous_queries) + previous_corners
-            distances = corners.unflatten(-1, (4, self.reg_max + 1)).softmax(-1) @ self.bins
+            distances = (corners.unflatten(-1, (4, self.reg_max + 1)).softmax(-1) @ self.bins).float()
             units = initial[..., 2:] / self.reg_scale
             low = initial[..., :2] - (0.5 * self.reg_scale + distances[..., :2]) * units
             high = initial[..., :2] + (0.5 * self.reg_scale + distances[..., 2:]) * units
