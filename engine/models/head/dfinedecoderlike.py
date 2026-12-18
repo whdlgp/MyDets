@@ -550,21 +550,25 @@ class DFINEDecoderLike(Head):
         Returns:
             Query indices in ascending order and their ground truth indices of each image.
         """
+        sizes = [len(target.labels) for target in targets]
+        gt_boxes = torch.cat([target.boxes.float() for target in targets])
+        gt_labels = torch.cat([target.labels for target in targets])
+        flat_boxes = boxes.flatten(0, 1)
         matching = []
 
+        # focal cost of the class, L1 cost and GIoU cost of the box, of every query to every ground truth box of the batch
         with torch.no_grad():
-            for image_logits, image_boxes, target in zip(logits, boxes, targets):
-                gt_boxes = target.boxes.float()
-                probabilities = image_logits.sigmoid()[:, target.labels]
+            probabilities = logits.flatten(0, 1).sigmoid()[:, gt_labels]
+            negative = 0.75 * probabilities ** 2 * -torch.log(1 - probabilities + 1e-8)
+            positive = 0.25 * (1 - probabilities) ** 2 * -torch.log(probabilities + 1e-8)
+            giou = generalized_box_iou(cxcywh_to_xyxy(flat_boxes), cxcywh_to_xyxy(gt_boxes))
+            cost = 5 * torch.cdist(flat_boxes, gt_boxes, p=1) + 2 * (positive - negative) - 2 * giou
+            cost = torch.where(cost.isnan(), 1.0, cost).unflatten(0, logits.shape[:2]).cpu()
 
-                # focal cost of the class, L1 cost and GIoU cost of the box
-                negative = 0.75 * probabilities ** 2 * -torch.log(1 - probabilities + 1e-8)
-                positive = 0.25 * (1 - probabilities) ** 2 * -torch.log(probabilities + 1e-8)
-                giou = generalized_box_iou(cxcywh_to_xyxy(image_boxes), cxcywh_to_xyxy(gt_boxes))
-                cost = 5 * torch.cdist(image_boxes, gt_boxes, p=1) + 2 * (positive - negative) - 2 * giou
-                cost = torch.where(cost.isnan(), 1.0, cost)
-                rows, columns = linear_sum_assignment(cost.cpu().numpy())
-                matching.append((torch.as_tensor(rows, device=logits.device), torch.as_tensor(columns, device=logits.device)))
+        # each image with its own ground truth boxes
+        for i, image_cost in enumerate(cost.split(sizes, dim=-1)):
+            rows, columns = linear_sum_assignment(image_cost[i].numpy())
+            matching.append((torch.as_tensor(rows, device=logits.device), torch.as_tensor(columns, device=logits.device)))
 
         return matching
 
