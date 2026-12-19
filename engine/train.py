@@ -96,9 +96,12 @@ def main():
 
     # parts of the training
     train_loader, closed_loader, val_loader = create_loaders(common, settings, device)
-    ema = Ema(model) if settings.ema else None
+    ema = Ema(model, settings.ema_decay, settings.ema_warmup_steps) if settings.ema else None
     optimizer = Optimizer(model, settings.lr, settings.weight_decay, settings.backbone_lr_ratio)
-    schedule = Schedule(optimizer, len(train_loader), settings.epochs, settings.warmup_epochs)
+    schedule = Schedule(
+        optimizer, len(train_loader), settings.epochs, settings.warmup_epochs,
+        settings.flat_epochs, settings.min_lr_epochs, settings.min_lr_ratio
+    )
     recorder = Recorder(output.path)
     last = Checkpoint(output.last)
     best_loss = Checkpoint(output.best_loss)

@@ -29,6 +29,9 @@ class TrainSettings:
         num_workers: number of data loader processes.
         epochs: number of epochs.
         warmup_epochs: epochs of linear learning rate warmup.
+        flat_epochs: epochs at the peak learning rate after the warmup.
+        min_lr_epochs: last epochs at the minimum learning rate.
+        min_lr_ratio: minimum learning rate as a ratio of the peak, reached by the cosine decay.
         freeze_epochs: first epochs with the backbone frozen.
         close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
         lr: peak learning rate of AdamW.
@@ -36,6 +39,8 @@ class TrainSettings:
         backbone_lr_ratio: learning rate of backbone as a ratio of lr.
         clip_grad_norm: maximum norm of the gradients, no clipping when 0.
         ema: evaluate and save the EMA weights.
+        ema_decay: maximum decay of the EMA.
+        ema_warmup_steps: updates over which the EMA decay grows.
         amp: bfloat16 mixed precision, off when the gpu has no bfloat16.
         seed: random seed.
     """
@@ -48,6 +53,9 @@ class TrainSettings:
     num_workers: int = 8
     epochs: int = 100
     warmup_epochs: int = 3
+    flat_epochs: int = 0
+    min_lr_epochs: int = 0
+    min_lr_ratio: float = 0.0
     freeze_epochs: int = 0
     close_mosaic_epochs: int = 15
     lr: float = 0.001
@@ -55,6 +63,8 @@ class TrainSettings:
     backbone_lr_ratio: float = 1.0
     clip_grad_norm: float = 0.0
     ema: bool = True
+    ema_decay: float = 0.9998
+    ema_warmup_steps: int = 2000
     amp: bool = True
     seed: int = 0
 

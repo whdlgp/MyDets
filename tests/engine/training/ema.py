@@ -45,6 +45,21 @@ def main():
     print(f"\nnum_batches_tracked: model {model[1].num_batches_tracked.item()}, average {ema.module[1].num_batches_tracked.item()}")
     assert ema.module[1].num_batches_tracked.item() == model[1].num_batches_tracked.item() == 2
 
+    # a shorter warmup reaches the maximum decay sooner: after 100 updates 0.99 against about 0.05 by default
+    short = Ema(model, decay=0.99, warmup_steps=10)
+    default = Ema(model)
+    nn.init.constant_(model[0].weight, 1.0)
+
+    for _ in range(100):
+        short.update_parameters(model)
+        default.update_parameters(model)
+
+    nn.init.constant_(model[0].weight, 0.0)
+    short.update_parameters(model)
+    default.update_parameters(model)
+    print(f"\none update after a drop at update 100: decay 0.99 and warmup 10 {short.module[0].weight[0, 0].item():.4f}, defaults {default.module[0].weight[0, 0].item():.4f}")
+    assert short.module[0].weight[0, 0].item() > 0.9 and default.module[0].weight[0, 0].item() < 0.1
+
     # the state saves and loads like a model, which resuming needs
     other = Ema(nn.Sequential(nn.Linear(2, 2), nn.BatchNorm1d(2)))
     print(f"\nnew average before loading: {other.module[0].weight[0, 0].item():.4f}")

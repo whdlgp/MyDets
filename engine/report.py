@@ -147,6 +147,7 @@ def main():
     if images:
         data_rows.append(("images", images))
 
+    ema = f"decay {train.ema_decay}, warmup {train.ema_warmup_steps}" if train.ema else "off"
     sections = [
         ("model", [
             ("backbone", describe_module(model["backbone"])),
@@ -159,11 +160,11 @@ def main():
         ("data", data_rows),
         ("training", [
             ("epochs", f"{len(log)} of {train.epochs}, batch {train.batch_size}, input {width}x{height}"),
-            ("schedule", f"warmup {train.warmup_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs}"),
-            ("optimizer", f"AdamW, lr {train.lr}, weight decay {train.weight_decay}"),
+            ("schedule", f"warmup {train.warmup_epochs}, flat {train.flat_epochs}, min lr {train.min_lr_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs}"),
+            ("optimizer", f"AdamW, lr {train.lr}, min lr {train.min_lr_ratio} of lr, weight decay {train.weight_decay}"),
             ("backbone lr", f"{train.backbone_lr_ratio} of lr"),
             ("grad clip", f"max norm {train.clip_grad_norm}" if train.clip_grad_norm > 0 else "off"),
-            ("ema / amp", f"{'on' if train.ema else 'off'} / {'on' if train.amp else 'off'}"),
+            ("ema / amp", f"{ema} / {'on' if train.amp else 'off'}"),
             ("time", str(timedelta(seconds=round(sum(row["time"] for row in log)))))
         ]),
         ("results", [
