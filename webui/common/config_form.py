@@ -115,6 +115,7 @@ class ConfigForm:
         self.editable = editable
         self.on_change = on_change
         self.schema = Schema()
+        self.opened = {}
         self.view = ui.column().classes("w-full gap-4")
         self.draw()
 
@@ -126,7 +127,14 @@ class ConfigForm:
             for section, title, caption in CONFIG["sections"]:
                 values = self.data.setdefault(section, {})
 
-                with Section(title, caption):
+                with Section(title, caption) as card:
+                    opened = self.opened.get(section, False)
+                    card.body.set_visibility(opened)
+                    card.heading.classes("cursor-pointer").on("click", lambda section=section: self.fold(section))
+
+                    with card.actions:
+                        icon_button("expand_less" if opened else "expand_more", "Fold or unfold", lambda section=section: self.fold(section))
+
                     if section == "model":
                         self.draw_model(values)
                     else:
@@ -137,6 +145,12 @@ class ConfigForm:
         await drop_focus()
         self.draw()
         self.on_change()
+
+    async def fold(self, key: str) -> None:
+        """Fold or unfold a part of the form, kept folded or unfolded over the next draws."""
+        self.opened[key] = not self.opened.get(key, False)
+        await drop_focus()
+        self.draw()
 
     # sections
 
@@ -161,8 +175,19 @@ class ConfigForm:
             block = model.setdefault(part, {})
             classes = {cls.__name__: cls for cls in registry}
 
+            key = f"model.{part}"
+            opened = self.opened.get(key, False)
+
             with ui.column().classes("box w-full gap-3"):
-                ui.label(part).classes("box-kind")
+                with ui.row().classes("w-full items-center justify-between no-wrap"):
+                    ui.label(part).classes("box-kind cursor-pointer").on("click", lambda key=key: self.fold(key))
+                    icon_button("expand_less" if opened else "expand_more", "Fold or unfold", lambda key=key: self.fold(key))
+
+                # the type alone while folded
+                if not opened:
+                    ui.label(block.get("type") or "no type").classes("help cursor-pointer").on("click", lambda key=key: self.fold(key))
+                    continue
+
                 choice = ui.select(list(classes), label="type", value=block.get("type"), on_change=lambda e, block=block: self.retype(block, e.value)).classes("w-72")
                 choice.set_enabled(self.editable)
 
@@ -194,10 +219,12 @@ class ConfigForm:
         blocks = stage.setdefault("transforms", [])
         span = stage.get("epochs")
         first, end = span if isinstance(span, list) and len(span) == 2 else (None, None)
+        key = f"stage.{index}"
+        opened = self.opened.get(key, False)
 
         with ui.column().classes("box w-full gap-3"):
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                ui.label("epochs").classes("box-kind")
+                ui.label("epochs").classes("box-kind cursor-pointer").on("click", lambda: self.fold(key))
                 ui.number(value=first, precision=0, on_change=lambda e: self.write_epoch(stage, 0, e.value)).classes("w-20").set_enabled(self.editable)
                 ui.label("–").classes("help")
                 ui.number(value=end, precision=0, on_change=lambda e: self.write_epoch(stage, 1, e.value)).classes("w-20").set_enabled(self.editable)
@@ -207,7 +234,12 @@ class ConfigForm:
                     self.draw_add_menu(blocks)
                     icon_button("delete_outline", "Remove the stage", lambda: self.remove(stages, index))
 
-            self.draw_transform_list(blocks)
+                icon_button("expand_less" if opened else "expand_more", "Fold or unfold", lambda: self.fold(key))
+
+            if opened:
+                self.draw_transform_list(blocks)
+            else:
+                ui.label(", ".join(str(block.get("type")) for block in blocks) or "No transforms").classes("help cursor-pointer").on("click", lambda: self.fold(key))
 
     def draw_transforms(self, blocks: list, title: str, help_text: str) -> None:
         """Draw a list of transforms that can be added, ordered and removed, each with its args.
@@ -217,16 +249,25 @@ class ConfigForm:
             title: name of the list.
             help_text: description of the list.
         """
+        key = f"list.{title}"
+        opened = self.opened.get(key, False)
+
         with ui.column().classes("w-full gap-2"):
             with ui.row().classes("w-full items-center justify-between"):
-                with ui.column().classes("gap-0"):
+                with ui.column().classes("gap-0 cursor-pointer").on("click", lambda: self.fold(key)):
                     ui.label(title).classes("font-medium")
                     ui.label(help_text).classes("help")
 
-                if self.editable:
-                    self.draw_add_menu(blocks)
+                with ui.row().classes("items-center gap-2 no-wrap"):
+                    if self.editable:
+                        self.draw_add_menu(blocks)
 
-            self.draw_transform_list(blocks)
+                    icon_button("expand_less" if opened else "expand_more", "Fold or unfold", lambda: self.fold(key))
+
+            if opened:
+                self.draw_transform_list(blocks)
+            else:
+                ui.label(", ".join(str(block.get("type")) for block in blocks) or "No transforms").classes("help cursor-pointer").on("click", lambda: self.fold(key))
 
     def draw_add_menu(self, blocks: list) -> None:
         """Draw the button that adds a transform at the end of a list."""

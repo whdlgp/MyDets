@@ -64,7 +64,9 @@ class Section:
         """
         with ui.column().classes("card w-full gap-0"):
             with ui.row().classes("card-head w-full items-center justify-between no-wrap"):
-                with ui.column().classes("gap-0"):
+                self.heading = ui.column().classes("gap-0")
+
+                with self.heading:
                     ui.label(title).classes("card-title")
 
                     if caption:
