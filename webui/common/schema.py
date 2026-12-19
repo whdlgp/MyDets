@@ -119,6 +119,10 @@ class Schema:
 
         return infos
 
+    def default(self, section: str, name: str) -> object:
+        """Return the default of a setting of a section, None when the setting is required."""
+        return next(field.default for field in self.describe_settings(section) if field.name == name)
+
     def describe_class(self, cls: type) -> list[Field]:
         """Describe the constructor arguments of a class from its signature and the Args of its docstring, without the connecting args.
 
@@ -212,6 +216,9 @@ class Schema:
 
             if field.annotation != CONFIG["chains"] or not isinstance(chains, list):
                 continue
+
+            if not chains:
+                problems.append(f"{where}.{field.name}: expected one or more transform chains")
 
             for i, chain in enumerate(chains):
                 if not isinstance(chain, list):

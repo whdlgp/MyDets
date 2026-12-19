@@ -1,7 +1,7 @@
 from nicegui import ui
 
 from supervisor.schedule import ScheduleInfo, Schedules
-from webui.common.components import Section, confirm, danger_button, empty_state, icon_button, menu_button, multi_select, page_header, primary_button, progress_bar, run_command, state_pill
+from webui.common.components import Section, confirm, danger_button, drop_focus, empty_state, icon_button, menu_button, multi_select, page_header, primary_button, progress_bar, run_command, state_pill
 from webui.common.configs import list_configs
 from webui.common.devices import list_all_devices
 from webui.common.layout import frame
@@ -165,8 +165,7 @@ class SchedulePage:
 
     async def redraw_items(self) -> None:
         """Draw the trainings again after a button of one of them was clicked."""
-        # removing the element with the focus makes the browser scroll away, so the focus is dropped first
-        await ui.run_javascript("document.activeElement?.blur()")
+        await drop_focus()
         self.draw_items()
 
     def save(self) -> None:

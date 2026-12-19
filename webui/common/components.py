@@ -263,6 +263,11 @@ class Table:
         return row
 
 
+async def drop_focus() -> None:
+    """Drop the focus before a redraw, since removing the element with the focus makes the browser scroll away."""
+    await ui.run_javascript("document.activeElement?.blur()")
+
+
 def stop_click(element: ui.element) -> ui.element:
     """Keep a click on the element from reaching a clickable row under it, such as a button in a row."""
     return element.on("click.stop", lambda: None)

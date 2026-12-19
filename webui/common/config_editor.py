@@ -10,7 +10,7 @@ from webui.common.components import banner, primary_button, run_command, seconda
 from webui.common.config_form import ConfigForm
 from webui.common.configs import check_config, save_config
 from webui.common.devices import device_menu
-from webui.common.schema import CONFIG as SCHEMA_CONFIG
+from webui.common.schema import CONFIG as SCHEMA_CONFIG, Schema
 
 
 class ConfigEditor:
@@ -31,6 +31,7 @@ class ConfigEditor:
         self.new = new
         self.on_saved = on_saved
         self.keep_text = False
+        self.schema = Schema()
 
         # round trip keeps the comments, and short lists stay on one line like in the configs
         self.yaml = YAML()
@@ -95,6 +96,7 @@ class ConfigEditor:
         """Write the config as yaml, without the args that the form emptied."""
         model = self.data.get("model") or {}
         blocks = [model.get(part) for part in SCHEMA_CONFIG["model_parts"]]
+        transforms = {cls.__name__: cls for cls in self.schema.transforms}
 
         # the activations in the args of the model parts are blocks too
         for block in list(blocks):
@@ -119,12 +121,18 @@ class ConfigEditor:
 
             args = block.get("args")
 
-            if not isinstance(args, dict) or not isinstance(args.get("choices"), list):
+            if not isinstance(args, dict) or block.get("type") not in transforms:
                 continue
 
-            for chain in args["choices"]:
-                if isinstance(chain, list):
-                    blocks.extend(chain)
+            for field in self.schema.describe_class(transforms[block["type"]]):
+                chains = args.get(field.name)
+
+                if field.annotation != SCHEMA_CONFIG["chains"] or not isinstance(chains, list):
+                    continue
+
+                for chain in chains:
+                    if isinstance(chain, list):
+                        blocks.extend(chain)
 
         for block in blocks:
             if isinstance(block, dict) and block.get("args") == {}:

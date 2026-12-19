@@ -5,7 +5,7 @@ import json
 from nicegui import ui
 from ruamel.yaml import YAML, YAMLError
 
-from webui.common.components import Section, icon_button, menu_button
+from webui.common.components import Section, drop_focus, icon_button, menu_button
 from webui.common.configs import list_dataset_dirs, list_weight_files
 from webui.common.schema import CONFIG as SCHEMA_CONFIG, Field, Schema
 
@@ -134,8 +134,7 @@ class ConfigForm:
 
     async def redraw(self) -> None:
         """Draw the form again and report the change, after a block was added, moved, removed or retyped."""
-        # removing the element with the focus makes the browser scroll away, so the focus is dropped first
-        await ui.run_javascript("document.activeElement?.blur()")
+        await drop_focus()
         self.draw()
         self.on_change()
 
@@ -178,7 +177,7 @@ class ConfigForm:
             with ui.row().classes("w-full items-center justify-between"):
                 with ui.column().classes("gap-0"):
                     ui.label(field.name).classes("font-medium")
-                    ui.label("transforms of each epoch range, from epoch 0 to the last epoch, the end of a range excluded").classes("help")
+                    ui.label(field.help).classes("help")
 
                 if self.editable:
                     icon_button("add", "Add a stage", lambda: self.add_stage(stages, values))
@@ -372,9 +371,8 @@ class ConfigForm:
 
     async def add_stage(self, stages: list, values: dict) -> None:
         """Add a stage from the end of the last one to the epochs of the train section."""
-        defaults = {field.name: field.default for field in self.schema.describe_settings("train")}
         start = stages[-1]["epochs"][1] if stages else 0
-        stages.append({"epochs": [start, values.get("epochs", defaults["epochs"])], "transforms": []})
+        stages.append({"epochs": [start, values.get("epochs", self.schema.default("train", "epochs"))], "transforms": []})
         await self.redraw()
 
     async def add_chain(self, block: dict, name: str) -> None:
