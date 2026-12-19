@@ -350,7 +350,7 @@ class MenuButton:
         self.button = primary_button(text, icon) if primary else secondary_button(text, icon)
 
         with self.button:
-            self.menu = ui.menu().props("auto-close").on_value_change(self.redraw)
+            self.menu = ui.menu().props("auto-close no-refocus").on_value_change(self.redraw)
 
     def redraw(self) -> None:
         """Draw the items again when the menu opens."""

@@ -153,14 +153,20 @@ class SchedulePage:
             self.configs.append(config)
             self.draw_items()
 
-    def move(self, index: int, step: int) -> None:
+    async def move(self, index: int, step: int) -> None:
         """Move a training up or down."""
         self.configs[index], self.configs[index + step] = self.configs[index + step], self.configs[index]
-        self.draw_items()
+        await self.redraw_items()
 
-    def remove(self, index: int) -> None:
+    async def remove(self, index: int) -> None:
         """Remove a training."""
         del self.configs[index]
+        await self.redraw_items()
+
+    async def redraw_items(self) -> None:
+        """Draw the trainings again after a button of one of them was clicked."""
+        # removing the element with the focus makes the browser scroll away, so the focus is dropped first
+        await ui.run_javascript("document.activeElement?.blur()")
         self.draw_items()
 
     def save(self) -> None:
