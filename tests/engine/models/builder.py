@@ -7,7 +7,7 @@ from torch import nn
 
 from engine.common.checkpoint import Checkpoint
 from engine.common.device import Device
-from engine.common.loader import Loader
+from engine.common.loader import Loader, StageLoaders
 from engine.common.output import OutputDirectory
 from engine.common.transforms import Compose
 from engine.models.builder import Builder
@@ -39,7 +39,7 @@ def check_training() -> None:
 
         for backbone in ["CSPDarknet53TinyLike", "CSPDarknet53Tiny"]:
             torch.manual_seed(0)
-            train = Loader(root / "train", plain, 10, True, 0, device.pin_memory)
+            train = StageLoaders(root / "train", [(0, EPOCHS, plain)], 10, 0, device.pin_memory)
             val = Loader(root / "val", plain, 10, False, 0, device.pin_memory)
             detector = Builder().build(CONFIG | {"backbone": {"type": backbone}}, 3).to(device.torch_device)
             optimizer = Optimizer(detector, 0.003, 0.0)
@@ -48,9 +48,9 @@ def check_training() -> None:
             directory.mkdir()
             paths = OutputDirectory(directory)
             trainer = Trainer(
-                detector, Ema(detector), optimizer, schedule, train, train, val,
+                detector, Ema(detector), optimizer, schedule, train, val,
                 Recorder(directory), Checkpoint(paths.last), Checkpoint(paths.best_loss), Checkpoint(paths.best_map),
-                device, EPOCHS, 0, 0
+                device, EPOCHS, 0
             )
             trainer.fit()
 

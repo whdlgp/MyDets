@@ -7,7 +7,7 @@ from ruamel.yaml import YAML, YAMLError
 
 from webui.common.components import Section, icon_button, menu_button
 from webui.common.configs import list_dataset_dirs, list_weight_files
-from webui.common.schema import Field, Schema
+from webui.common.schema import CONFIG as SCHEMA_CONFIG, Field, Schema
 
 CONFIG = {
     "sections": [
@@ -132,8 +132,10 @@ class ConfigForm:
                     else:
                         self.draw_settings(section, values)
 
-    def redraw(self) -> None:
+    async def redraw(self) -> None:
         """Draw the form again and report the change, after a block was added, moved, removed or retyped."""
+        # removing the element with the focus makes the browser scroll away, so the focus is dropped first
+        await ui.run_javascript("document.activeElement?.blur()")
         self.draw()
         self.on_change()
 
@@ -149,8 +151,10 @@ class ConfigForm:
                     FieldInput(values, field, self.editable, self.on_change)
 
         for field in settings:
-            if field.name.endswith("transforms"):
-                self.draw_transforms(values, field)
+            if (section, field.name) in SCHEMA_CONFIG["stage_lists"]:
+                self.draw_stages(values, field)
+            elif field.name.endswith("transforms"):
+                self.draw_transforms(values.setdefault(field.name, []), field.name, field.help)
 
     def draw_model(self, model: dict) -> None:
         """Draw the backbone, the neck and the head, each with its type and its args."""
@@ -166,25 +170,77 @@ class ConfigForm:
                 if block.get("type") in classes:
                     self.draw_args(block, classes[block["type"]], self.on_change)
 
-    def draw_transforms(self, values: dict, field: Field) -> None:
-        """Draw a list of transforms that can be added, ordered and removed, each with its args."""
-        blocks = values.setdefault(field.name, [])
-        names = [cls.__name__ for cls in self.schema.transforms]
+    def draw_stages(self, values: dict, field: Field) -> None:
+        """Draw the epoch stages of the train transforms, each as a card with its epochs and its transforms."""
+        stages = values.setdefault(field.name, [])
 
         with ui.column().classes("w-full gap-2"):
             with ui.row().classes("w-full items-center justify-between"):
                 with ui.column().classes("gap-0"):
                     ui.label(field.name).classes("font-medium")
-                    ui.label(field.help).classes("help")
+                    ui.label("transforms of each epoch range, from epoch 0 to the last epoch, the end of a range excluded").classes("help")
 
                 if self.editable:
-                    menu_button("Add", "add", lambda: names, lambda name, blocks=blocks: self.add(blocks, name))
+                    icon_button("add", "Add a stage", lambda: self.add_stage(stages, values))
 
-            if not blocks:
-                ui.label("No transforms").classes("help")
+            if not stages:
+                ui.label("No stages").classes("help")
 
-            for index in range(len(blocks)):
-                self.draw_transform(blocks, index)
+            for index in range(len(stages)):
+                self.draw_stage(stages, index)
+
+    def draw_stage(self, stages: list, index: int) -> None:
+        """Draw one stage with its epochs on its header and its transforms under it."""
+        stage = stages[index]
+        blocks = stage.setdefault("transforms", [])
+        span = stage.get("epochs")
+        first, end = span if isinstance(span, list) and len(span) == 2 else (None, None)
+
+        with ui.column().classes("box w-full gap-3"):
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                ui.label("epochs").classes("box-kind")
+                ui.number(value=first, precision=0, on_change=lambda e: self.write_epoch(stage, 0, e.value)).classes("w-20").set_enabled(self.editable)
+                ui.label("–").classes("help")
+                ui.number(value=end, precision=0, on_change=lambda e: self.write_epoch(stage, 1, e.value)).classes("w-20").set_enabled(self.editable)
+                ui.element("div").classes("grow")
+
+                if self.editable:
+                    self.draw_add_menu(blocks)
+                    icon_button("delete_outline", "Remove the stage", lambda: self.remove(stages, index))
+
+            self.draw_transform_list(blocks)
+
+    def draw_transforms(self, blocks: list, title: str, help_text: str) -> None:
+        """Draw a list of transforms that can be added, ordered and removed, each with its args.
+
+        Args:
+            blocks: transforms of the list, changed in place.
+            title: name of the list.
+            help_text: description of the list.
+        """
+        with ui.column().classes("w-full gap-2"):
+            with ui.row().classes("w-full items-center justify-between"):
+                with ui.column().classes("gap-0"):
+                    ui.label(title).classes("font-medium")
+                    ui.label(help_text).classes("help")
+
+                if self.editable:
+                    self.draw_add_menu(blocks)
+
+            self.draw_transform_list(blocks)
+
+    def draw_add_menu(self, blocks: list) -> None:
+        """Draw the button that adds a transform at the end of a list."""
+        names = [cls.__name__ for cls in self.schema.transforms]
+        menu_button("Add", "add", lambda: names, lambda name: self.add(blocks, name))
+
+    def draw_transform_list(self, blocks: list) -> None:
+        """Draw the transforms of a list in order, or a note when it is empty."""
+        if not blocks:
+            ui.label("No transforms").classes("help")
+
+        for index in range(len(blocks)):
+            self.draw_transform(blocks, index)
 
     def draw_transform(self, blocks: list, index: int) -> None:
         """Draw one transform of a list with its buttons and its args."""
@@ -194,17 +250,16 @@ class ConfigForm:
         description = cls.__doc__ if cls else f"unknown transform, expected one of {list(classes)}"
 
         with ui.column().classes("box w-full gap-3"):
-            with ui.row().classes("w-full items-center no-wrap"):
-                ui.label(f"{index + 1}").classes("box-kind w-5")
+            with ui.column().classes("w-full gap-0"):
+                with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                    ui.label(str(block.get("type"))).classes("font-medium grow")
 
-                with ui.column().classes("gap-0 grow"):
-                    ui.label(str(block.get("type"))).classes("font-medium")
-                    ui.label(description).classes("help")
+                    if self.editable:
+                        icon_button("arrow_upward", "Move up", lambda: self.move(blocks, index, -1)).set_enabled(index > 0)
+                        icon_button("arrow_downward", "Move down", lambda: self.move(blocks, index, 1)).set_enabled(index < len(blocks) - 1)
+                        icon_button("delete_outline", "Remove", lambda: self.remove(blocks, index))
 
-                if self.editable:
-                    icon_button("arrow_upward", "Move up", lambda: self.move(blocks, index, -1)).set_enabled(index > 0)
-                    icon_button("arrow_downward", "Move down", lambda: self.move(blocks, index, 1)).set_enabled(index < len(blocks) - 1)
-                    icon_button("delete_outline", "Remove", lambda: self.remove(blocks, index))
+                ui.label(description).classes("help")
 
             if cls:
                 self.draw_args(block, cls, self.on_change)
@@ -218,7 +273,7 @@ class ConfigForm:
             on_change: function called after a value changed.
         """
         args = self.schema.describe_class(cls)
-        plain = [field for field in args if not field.name.endswith("activation")]
+        plain = [field for field in args if not field.name.endswith("activation") and field.annotation != SCHEMA_CONFIG["chains"]]
 
         if plain:
             with ui.grid(columns=2).classes("w-full gap-x-6 gap-y-4"):
@@ -228,6 +283,8 @@ class ConfigForm:
         for field in args:
             if field.name.endswith("activation"):
                 self.draw_activation(block, field)
+            elif field.annotation == SCHEMA_CONFIG["chains"]:
+                self.draw_chains(block, field)
 
     def draw_activation(self, block: dict, field: Field) -> None:
         """Draw an activation arg as a block with its type and its args, showing the default until it changes.
@@ -247,35 +304,95 @@ class ConfigForm:
             if activation.get("type") in classes:
                 self.draw_args(activation, classes[activation["type"]], lambda: self.change_activation(block, field.name, activation))
 
+    def draw_chains(self, block: dict, field: Field) -> None:
+        """Draw an arg of transform chains, such as the choices of OneOf, each chain as a card of transforms.
+
+        Args:
+            block: block whose args take the chains.
+            field: chains arg of the block.
+        """
+        chains = block.get("args", {}).get(field.name) or []
+
+        with ui.column().classes("w-full gap-2"):
+            with ui.row().classes("w-full items-center justify-between"):
+                with ui.column().classes("gap-0"):
+                    ui.label(field.name).classes("font-medium")
+                    ui.label("each image gets the transforms of one choice, picked at random").classes("help")
+
+                if self.editable:
+                    icon_button("add", "Add a choice", lambda: self.add_chain(block, field.name))
+
+            for index in range(len(chains)):
+                if index > 0:
+                    ui.label("or").classes("help self-center")
+
+                self.draw_chain(chains, index)
+
+    def draw_chain(self, chains: list, index: int) -> None:
+        """Draw one chain with its buttons on its header and its transforms under it."""
+        blocks = chains[index]
+
+        with ui.column().classes("box w-full gap-3"):
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                ui.label("choice").classes("box-kind grow")
+
+                if self.editable:
+                    self.draw_add_menu(blocks)
+                    icon_button("delete_outline", "Remove the choice", lambda: self.remove(chains, index))
+
+            self.draw_transform_list(blocks)
+
     # structure
 
-    def retype(self, block: dict, name: str) -> None:
+    async def retype(self, block: dict, name: str) -> None:
         """Change the type of a model block, whose args do not apply to the new type."""
         block["type"] = name
         block.pop("args", None)
-        self.redraw()
+        await self.redraw()
 
     def change_activation(self, block: dict, name: str, activation: dict) -> None:
         """Write an activation into the args of its block after one of its args changed."""
         block.setdefault("args", {})[name] = activation
         self.on_change()
 
-    def retype_activation(self, block: dict, name: str, activation: dict, kind: str) -> None:
+    async def retype_activation(self, block: dict, name: str, activation: dict, kind: str) -> None:
         """Write an activation into the args of its block with a new type, whose args do not apply to it."""
         block.setdefault("args", {})[name] = activation
-        self.retype(activation, kind)
+        await self.retype(activation, kind)
 
-    def add(self, blocks: list, name: str) -> None:
+    def write_epoch(self, stage: dict, position: int, value: float | None) -> None:
+        """Write the first or the end epoch of a stage, keeping the list of the config."""
+        span = stage.get("epochs")
+
+        if not isinstance(span, list) or len(span) != 2:
+            span = stage["epochs"] = [0, 0]
+
+        span[position] = None if value is None else int(value)
+        self.on_change()
+
+    async def add_stage(self, stages: list, values: dict) -> None:
+        """Add a stage from the end of the last one to the epochs of the train section."""
+        defaults = {field.name: field.default for field in self.schema.describe_settings("train")}
+        start = stages[-1]["epochs"][1] if stages else 0
+        stages.append({"epochs": [start, values.get("epochs", defaults["epochs"])], "transforms": []})
+        await self.redraw()
+
+    async def add_chain(self, block: dict, name: str) -> None:
+        """Add an empty transform chain to an arg of chains."""
+        block.setdefault("args", {}).setdefault(name, []).append([])
+        await self.redraw()
+
+    async def add(self, blocks: list, name: str) -> None:
         """Add a transform at the end of a list."""
         blocks.append({"type": name})
-        self.redraw()
+        await self.redraw()
 
-    def move(self, blocks: list, index: int, step: int) -> None:
+    async def move(self, blocks: list, index: int, step: int) -> None:
         """Move a transform up or down."""
         blocks[index], blocks[index + step] = blocks[index + step], blocks[index]
-        self.redraw()
+        await self.redraw()
 
-    def remove(self, blocks: list, index: int) -> None:
-        """Remove a transform."""
+    async def remove(self, blocks: list, index: int) -> None:
+        """Remove a transform, a stage or a chain."""
         del blocks[index]
-        self.redraw()
+        await self.redraw()

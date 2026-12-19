@@ -12,7 +12,7 @@ from torch import distributed as dist
 from torch.multiprocessing import spawn
 
 from engine.common.dataset import DetectionDataset
-from engine.common.loader import Loader
+from engine.common.loader import Loader, StageLoaders
 from engine.common.transforms import Compose
 from tests.engine.fake_dataset import make_dataset
 
@@ -95,6 +95,19 @@ def main():
         first, second = read_ids(shuffled), read_ids(shuffled)
         print(f"\nshuffle: first ids of epoch 1 {first[:3]}, of epoch 2 {second[:3]}, of the dataset order {all_ids[:3]}")
         assert first != second and sorted(first) == sorted(second) == sorted(all_ids)
+
+        # the train loaders of the stages, each made when its stage starts
+        stages = StageLoaders(split_dir, [(0, 2, image_ids), (2, 5, image_ids)], 8, 0, False)
+        early = stages.loader(0)
+        late = stages.loader(2)
+        print(f"\nstages [0, 2) and [2, 5): {len(stages)} batches per epoch, a new loader at epoch 2 {late is not early}, the same one at epoch 4 {stages.loader(4) is late}")
+        assert late is not early and stages.loader(4) is late and len(stages) == 7
+
+        try:
+            StageLoaders(split_dir, [(0, 2, image_ids), (3, 5, image_ids)], 8, 0, False)
+            raise AssertionError("stages with a gap were accepted")
+        except ValueError as error:
+            print(f"stages [0, 2) and [3, 5) -> ValueError: {error}")
 
         # in a distributed training, the evaluation gives each image to one process exactly once, and the training pads to an even split
         (split_dir / "images" / "0049.jpg").unlink()

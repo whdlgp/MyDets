@@ -8,7 +8,7 @@ import torch
 
 from engine.common.checkpoint import Checkpoint
 from engine.common.device import Device
-from engine.common.loader import Loader
+from engine.common.loader import Loader, StageLoaders
 from engine.common.output import OutputDirectory
 from engine.common.reader import Reader
 from engine.common.settings import CommonSettings, TrainSettings
@@ -21,8 +21,8 @@ from engine.training.schedule import Schedule
 from engine.training.trainer import Trainer
 
 
-def create_loaders(common: CommonSettings, settings: TrainSettings, device: Device) -> tuple[Loader, Loader, Loader]:
-    """Create the train loader with the mosaic, the train loader without it and the val loader.
+def create_loaders(common: CommonSettings, settings: TrainSettings, device: Device) -> tuple[StageLoaders, Loader]:
+    """Create the train loaders of the stages and the val loader.
 
     Args:
         common: common settings with the image size and the normalization.
@@ -30,15 +30,13 @@ def create_loaders(common: CommonSettings, settings: TrainSettings, device: Devi
         device: device the batches are copied to.
 
     Returns:
-        Train loader, closed train loader and val loader.
+        Train loaders of the stages and val loader.
     """
     # transforms
     image_size = tuple(common.image_size)
     mean = tuple(common.mean)
     std = tuple(common.std)
-    closed_blocks = [block for block in settings.transforms if block["type"] != "Mosaic"]
-    train_transform = Compose.build(settings.transforms, image_size, mean, std)
-    closed_transform = Compose.build(closed_blocks, image_size, mean, std)
+    stages = [(stage["epochs"][0], stage["epochs"][1], Compose.build(stage["transforms"], image_size, mean, std)) for stage in settings.transforms]
     val_transform = Compose.build(settings.val_transforms, image_size, mean, std)
 
     # loaders
@@ -46,10 +44,16 @@ def create_loaders(common: CommonSettings, settings: TrainSettings, device: Devi
     batch_size = settings.batch_size
     num_workers = settings.num_workers
     pin_memory = device.pin_memory
-    train_loader = Loader(dataset_dir / "train", train_transform, batch_size, True, num_workers, pin_memory)
-    closed_loader = Loader(dataset_dir / "train", closed_transform, batch_size, True, num_workers, pin_memory)
+    try:
+        train_loaders = StageLoaders(dataset_dir / "train", stages, batch_size, num_workers, pin_memory)
+    except ValueError as error:
+        raise SystemExit(f"train.transforms: {error}")
+
+    if stages[-1][1] != settings.epochs:
+        raise SystemExit(f"train.transforms: the last stage ends at epoch {stages[-1][1]}, expected epochs {settings.epochs}")
+
     val_loader = Loader(dataset_dir / "val", val_transform, batch_size, False, num_workers, pin_memory)
-    return train_loader, closed_loader, val_loader
+    return train_loaders, val_loader
 
 
 def main():
@@ -95,11 +99,11 @@ def main():
         Checkpoint(Path(settings.init_weights)).apply(model)
 
     # parts of the training
-    train_loader, closed_loader, val_loader = create_loaders(common, settings, device)
+    train_loaders, val_loader = create_loaders(common, settings, device)
     ema = Ema(model, settings.ema_decay, settings.ema_warmup_steps) if settings.ema else None
     optimizer = Optimizer(model, settings.lr, settings.weight_decay, settings.backbone_lr_ratio)
     schedule = Schedule(
-        optimizer, len(train_loader), settings.epochs, settings.warmup_epochs,
+        optimizer, len(train_loaders), settings.epochs, settings.warmup_epochs,
         settings.flat_epochs, settings.min_lr_epochs, settings.min_lr_ratio
     )
     recorder = Recorder(output.path)
@@ -109,13 +113,13 @@ def main():
 
     trainer = Trainer(
         model, ema, optimizer, schedule,
-        train_loader, closed_loader, val_loader,
+        train_loaders, val_loader,
         recorder, last, best_loss, best_map,
-        device, settings.epochs, settings.freeze_epochs, settings.close_mosaic_epochs, settings.clip_grad_norm
+        device, settings.epochs, settings.freeze_epochs, settings.clip_grad_norm
     )
 
     # only the trainer keeps the loaders
-    del train_loader, closed_loader, val_loader
+    del train_loaders, val_loader
     trainer.fit()
     print(f"\nSaved: {output.path}")
 

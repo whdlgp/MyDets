@@ -12,6 +12,8 @@ from engine.models.builder import Builder
 CONFIG = {
     "model_parts": ["backbone", "neck", "head"],
     "connecting_args": ["in_channels", "in_strides", "num_classes"],
+    "stage_lists": [("train", "transforms")],
+    "chains": "list[list[dict]]",
     "types": {"int": (int,), "float": (int, float), "bool": (bool,), "str": (str,)}
 }
 
@@ -200,4 +202,65 @@ class Schema:
         if not isinstance(block, dict) or block.get("type") not in classes:
             return [f"{where}: type must be one of {list(classes)}"]
 
-        return self.check_values(where, block.get("args") or {}, self.describe_class(classes[block["type"]]))
+        args = block.get("args") or {}
+        fields = self.describe_class(classes[block["type"]])
+        problems = self.check_values(where, args, fields)
+
+        # the blocks of transform chains, such as the choices of OneOf
+        for field in fields:
+            chains = args.get(field.name)
+
+            if field.annotation != CONFIG["chains"] or not isinstance(chains, list):
+                continue
+
+            for i, chain in enumerate(chains):
+                if not isinstance(chain, list):
+                    problems.append(f"{where}.{field.name}[{i}]: expected a list of transforms, got {chain!r}")
+                    continue
+
+                for j, inner in enumerate(chain):
+                    problems += self.check_block(f"{where}.{field.name}[{i}][{j}]", inner, registry)
+
+        return problems
+
+    def check_stages(self, where: str, stages: object, epochs: object) -> list[str]:
+        """Check epoch stages of transforms: their epochs contiguous from 0 to the epochs of the training, and their transforms.
+
+        Args:
+            where: location for the messages, such as train.transforms.
+            stages: stages of the config, each as {"epochs": [first, end], "transforms": [...]}.
+            epochs: number of epochs of the training.
+
+        Returns:
+            Problems found.
+        """
+        if not isinstance(stages, list) or not stages:
+            return [f"{where}: expected a list of stages, each as {{epochs: [first, end], transforms: [...]}}"]
+
+        problems = []
+        start = 0
+
+        for i, stage in enumerate(stages):
+            if not isinstance(stage, dict):
+                problems.append(f"{where}[{i}]: expected {{epochs: [first, end], transforms: [...]}}, got {stage!r}")
+                continue
+
+            problems += [f"{where}[{i}]: unknown key {key}" for key in stage if key not in ["epochs", "transforms"]]
+            span = stage.get("epochs")
+            is_span = isinstance(span, list) and len(span) == 2 and all(isinstance(epoch, int) and not isinstance(epoch, bool) for epoch in span)
+
+            if not is_span:
+                problems.append(f"{where}[{i}].epochs: expected [first, end], got {span!r}")
+            elif span[0] != start or span[1] <= span[0]:
+                problems.append(f"{where}[{i}].epochs: expected [{start}, end] with the end after {start}, got {span}")
+
+            if is_span:
+                start = span[1]
+
+            for j, block in enumerate(stage.get("transforms") or []):
+                problems += self.check_block(f"{where}[{i}].transforms[{j}]", block, self.transforms)
+
+        if start != epochs:
+            problems.append(f"{where}: the last stage ends at epoch {start}, expected epochs {epochs}")
+
+        return problems

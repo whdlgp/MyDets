@@ -109,6 +109,23 @@ class ConfigEditor:
                 if key.endswith("transforms") and isinstance(value, list):
                     blocks.extend(value)
 
+        # the stages and the transform chains of the args hold blocks too, which the loop reads as it adds them
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+
+            if isinstance(block.get("transforms"), list):
+                blocks.extend(block["transforms"])
+
+            args = block.get("args")
+
+            if not isinstance(args, dict) or not isinstance(args.get("choices"), list):
+                continue
+
+            for chain in args["choices"]:
+                if isinstance(chain, list):
+                    blocks.extend(chain)
+
         for block in blocks:
             if isinstance(block, dict) and block.get("args") == {}:
                 del block["args"]

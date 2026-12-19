@@ -148,6 +148,13 @@ def main():
         data_rows.append(("images", images))
 
     ema = f"decay {train.ema_decay}, warmup {train.ema_warmup_steps}" if train.ema else "off"
+    stages = []
+
+    for stage in train.transforms:
+        start, end = stage["epochs"]
+        types = ", ".join(block["type"] for block in stage["transforms"]) or "none"
+        stages.append(f"epochs {start}-{end} {types}")
+
     sections = [
         ("model", [
             ("backbone", describe_module(model["backbone"])),
@@ -160,7 +167,8 @@ def main():
         ("data", data_rows),
         ("training", [
             ("epochs", f"{len(log)} of {train.epochs}, batch {train.batch_size}, input {width}x{height}"),
-            ("schedule", f"warmup {train.warmup_epochs}, flat {train.flat_epochs}, min lr {train.min_lr_epochs}, freeze {train.freeze_epochs}, close mosaic {train.close_mosaic_epochs}"),
+            ("schedule", f"warmup {train.warmup_epochs}, flat {train.flat_epochs}, min lr {train.min_lr_epochs}, freeze {train.freeze_epochs}"),
+            ("transforms", " · ".join(stages)),
             ("optimizer", f"AdamW, lr {train.lr}, min lr {train.min_lr_ratio} of lr, weight decay {train.weight_decay}"),
             ("backbone lr", f"{train.backbone_lr_ratio} of lr"),
             ("grad clip", f"max norm {train.clip_grad_norm}" if train.clip_grad_norm > 0 else "off"),

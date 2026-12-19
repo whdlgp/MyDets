@@ -64,6 +64,11 @@ def check_config(config: object) -> list[str]:
         values = config.get(section) or {}
 
         for key in [key for key in values if key.endswith("transforms")]:
+            if (section, key) in SCHEMA_CONFIG["stage_lists"]:
+                defaults = {field.name: field.default for field in schema.describe_settings(section)}
+                problems += schema.check_stages(f"{section}.{key}", values[key], values.get("epochs", defaults["epochs"]))
+                continue
+
             for i, block in enumerate(values[key] or []):
                 problems += schema.check_block(f"{section}.{key}[{i}]", block, schema.transforms)
 

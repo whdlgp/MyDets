@@ -2,7 +2,7 @@ from enum import Enum
 
 from engine.common.checkpoint import Checkpoint
 from engine.common.device import Device
-from engine.common.loader import Loader
+from engine.common.loader import Loader, StageLoaders
 from engine.models.base import Detector
 from .ema import Ema
 from .optimizer import Optimizer
@@ -28,9 +28,9 @@ class Trainer:
 
     def __init__(
         self, model: Detector, ema: Ema | None, optimizer: Optimizer, schedule: Schedule,
-        train_loader: Loader, closed_loader: Loader, val_loader: Loader,
+        train_loaders: StageLoaders, val_loader: Loader,
         recorder: Recorder, last: Checkpoint, best_loss: Checkpoint, best_map: Checkpoint,
-        device: Device, epochs: int, freeze_epochs: int, close_mosaic_epochs: int, clip_grad_norm: float = ...
+        device: Device, epochs: int, freeze_epochs: int, clip_grad_norm: float = ...
     ) -> None:
         """Initialize the trainer.
 
@@ -39,8 +39,7 @@ class Trainer:
             ema: average of the model, which is evaluated and saved in place of the model, None to use the model itself.
             optimizer: optimizer of the model.
             schedule: schedule of the optimizer, stepped every batch.
-            train_loader: train loader with the mosaic.
-            closed_loader: train loader without the mosaic, used for the last close_mosaic_epochs epochs.
+            train_loaders: train loaders of the epoch stages.
             val_loader: val loader.
             recorder: recorder that saves the log, the curves and the live state.
             last: checkpoint to resume from, which is saved after every epoch and resumed when the file exists.
@@ -49,7 +48,6 @@ class Trainer:
             device: device of the model, with its mixed precision.
             epochs: number of epochs to train.
             freeze_epochs: first epochs with the backbone frozen.
-            close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
             clip_grad_norm: maximum norm of the gradients, no clipping when 0. Defaults to 0.0.
         """
         ...

@@ -41,6 +41,57 @@ class Loader(DataLoader):
                          worker_init_fn=init_worker, pin_memory=pin_memory, persistent_workers=persistent_workers)
 
 
+class StageLoaders:
+    """Train loaders of the epoch stages, each created when its stage starts and dropped with its workers when it ends."""
+
+    def __init__(
+        self, split_dir: Path, stages: list[tuple[int, int, Callable]],
+        batch_size: int, num_workers: int, pin_memory: bool
+    ) -> None:
+        """Initialize the loaders.
+
+        Args:
+            split_dir: split directory with images, labels and optional ignores, next to names.txt.
+            stages: (first epoch, end epoch, transform) of each stage, the end epoch excluded, contiguous from epoch 0.
+            batch_size: number of images per batch.
+            num_workers: number of worker processes.
+            pin_memory: copy the batches to pinned memory, for faster transfers to the gpu.
+        """
+        starts = [start for start, _, _ in stages]
+        ends = [end for _, end, _ in stages]
+
+        # each stage starts where the previous one ends
+        if not stages or starts != [0] + ends[:-1] or any(start >= end for start, end in zip(starts, ends)):
+            raise ValueError(f"expected stages contiguous from epoch 0, got {list(zip(starts, ends))}")
+
+        self.split_dir = split_dir
+        self.stages = stages
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        self.pin_memory = pin_memory
+        self.stage = None
+        self.current = None
+
+        # a loader without workers counts the batches, which every stage has the same number of
+        self.steps = len(Loader(split_dir, stages[0][2], batch_size, True, 0, False))
+
+    def loader(self, epoch: int) -> Loader:
+        """Return the loader of an epoch, replacing the loader of the previous stage."""
+        stage = next(stage for stage in self.stages if stage[0] <= epoch < stage[1])
+
+        # dropping the loader of the previous stage stops its workers
+        if stage is not self.stage:
+            self.current = None
+            self.current = Loader(self.split_dir, stage[2], self.batch_size, True, self.num_workers, self.pin_memory)
+            self.stage = stage
+
+        return self.current
+
+    def __len__(self) -> int:
+        """Return the number of batches of an epoch, the same in every stage."""
+        return self.steps
+
+
 def init_worker(worker_id: int) -> None:
     """Stop the opencv threads of a data loader worker."""
     cv2.setNumThreads(0)

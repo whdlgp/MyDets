@@ -22,8 +22,8 @@ class TrainSettings:
 
     Attributes:
         dataset_dir: darknet-format dataset with names.txt and the train and val splits.
-        transforms: train transforms in order, each as {"type": class name, "args": constructor arguments}.
-        val_transforms: val transforms in order, in the same form as transforms.
+        transforms: train stages contiguous from epoch 0 to epochs, each as {"epochs": [first, end], "transforms": transforms in order}, with each transform as {"type": class name, "args": constructor arguments}.
+        val_transforms: val transforms in order, in the same form as the transforms of a stage.
         init_weights: weights file to start from, such as runs/<name>/best_map.pt, empty to start from scratch.
         batch_size: number of images per batch.
         num_workers: number of data loader processes.
@@ -33,7 +33,6 @@ class TrainSettings:
         min_lr_epochs: last epochs at the minimum learning rate.
         min_lr_ratio: minimum learning rate as a ratio of the peak, reached by the cosine decay.
         freeze_epochs: first epochs with the backbone frozen.
-        close_mosaic_epochs: mosaic off for the last N epochs, none when 0.
         lr: peak learning rate of AdamW.
         weight_decay: weight decay of AdamW, not applied to norms and biases.
         backbone_lr_ratio: learning rate of backbone as a ratio of lr.
@@ -57,7 +56,6 @@ class TrainSettings:
     min_lr_epochs: int = 0
     min_lr_ratio: float = 0.0
     freeze_epochs: int = 0
-    close_mosaic_epochs: int = 15
     lr: float = 0.001
     weight_decay: float = 0.05
     backbone_lr_ratio: float = 1.0
@@ -74,7 +72,7 @@ class PredictSettings:
     """Settings of the predict section.
 
     Attributes:
-        transforms: prediction transforms in order, in the same form as the train transforms.
+        transforms: prediction transforms in order, in the same form as the val transforms.
         score_threshold: minimum score of the drawn boxes.
     """
 

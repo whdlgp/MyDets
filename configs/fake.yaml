@@ -7,14 +7,17 @@ model:
 train:
   dataset_dir: data/fake
   transforms:
-  - {type: Mosaic}
+  - epochs: [0, 2]
+    transforms:
+    - {type: Mosaic}
+  - epochs: [2, 3]
+    transforms: []
   val_transforms: []
   batch_size: 10
   num_workers: 0
   epochs: 3
   warmup_epochs: 1
   freeze_epochs: 1
-  close_mosaic_epochs: 1
   amp: false
 predict:
   transforms: []

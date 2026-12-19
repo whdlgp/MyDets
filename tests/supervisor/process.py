@@ -65,7 +65,8 @@ def write_config(name: str, dataset_dir: Path, epochs: int) -> None:
     """
     yaml = YAML()
     config = yaml.load(Path(CONFIG["base_config"]))
-    config["train"].update({"dataset_dir": str(dataset_dir), "epochs": epochs, "warmup_epochs": 1, "freeze_epochs": 0, "close_mosaic_epochs": 0, "num_workers": 0})
+    config["train"].update({"dataset_dir": str(dataset_dir), "epochs": epochs, "warmup_epochs": 1, "freeze_epochs": 0, "num_workers": 0})
+    config["train"]["transforms"] = [{"epochs": [0, epochs], "transforms": config["train"]["transforms"][0]["transforms"]}]
 
     with (Path(PROCESS_CONFIG["configs_dir"]) / f"{name}.yaml").open("w") as file:
         yaml.dump(config, file)
