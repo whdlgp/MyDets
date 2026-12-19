@@ -198,16 +198,7 @@ class Compose:
         Returns:
             Chain from dataset samples to the model input and the targets.
         """
-        classes = {cls.__name__: cls for cls in TRANSFORMS}
-        transforms = []
-
-        for block in blocks:
-            if block["type"] not in classes:
-                raise ValueError(f"unknown transform {block['type']}, expected one of {sorted(classes)}")
-
-            transform_class = classes[block["type"]]
-            transforms.append(transform_class(**(block.get("args") or {})))
-
+        transforms = build_transforms(blocks)
         return cls([ToBatch(image_size), *transforms, Normalize(mean, std)])
 
 
@@ -387,7 +378,348 @@ class Mosaic:
         return Batch(images, boxes, batch.size)
 
 
+class RandomPhotometricDistort:
+    """Change the brightness, contrast, saturation, hue and channel order of each image randomly, as torchvision v2 does."""
+
+    def __init__(self, brightness: float = 0.125, contrast: float = 0.5, saturation: float = 0.5, hue: float = 0.05, probability: float = 0.5) -> None:
+        """Initialize the transform.
+
+        Args:
+            brightness: maximum change of the brightness factor from 1. Defaults to 0.125.
+            contrast: maximum change of the contrast factor from 1. Defaults to 0.5.
+            saturation: maximum change of the saturation factor from 1. Defaults to 0.5.
+            hue: maximum hue shift, as a ratio of the hue circle. Defaults to 0.05.
+            probability: probability of each change. Defaults to 0.5.
+        """
+        self.brightness = brightness
+        self.contrast = contrast
+        self.saturation = saturation
+        self.hue = hue
+        self.probability = probability
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Change the colors of every image of the batch, with the contrast before or after the saturation and the hue."""
+        values = np.arange(256)
+
+        for i, image in enumerate(batch.images):
+            limits = [self.brightness, self.contrast, self.saturation]
+            brightness, contrast, saturation = [random.uniform(1 - limit, 1 + limit) if random.random() < self.probability else None for limit in limits]
+            hue_shift = random.uniform(-self.hue, self.hue) if random.random() < self.probability else None
+            steps = ["contrast", "saturation", "hue"] if random.random() < 0.5 else ["saturation", "hue", "contrast"]
+            order = random.sample(range(3), 3) if random.random() < self.probability else None
+            output = image
+
+            if brightness is not None:
+                output = cv2.LUT(output, np.clip(values * brightness, 0, 255).astype(np.uint8))
+
+            for step in steps:
+                if step == "contrast" and contrast is not None:
+                    # blend with the mean gray level of the image
+                    blue, green, red = cv2.mean(output)[:3]
+                    mean = 0.2989 * red + 0.587 * green + 0.114 * blue
+                    output = cv2.LUT(output, np.clip(values * contrast + mean * (1 - contrast), 0, 255).astype(np.uint8))
+                elif step == "saturation" and saturation is not None:
+                    gray = cv2.cvtColor(cv2.cvtColor(output, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+                    output = cv2.addWeighted(output, saturation, gray, 1 - saturation, 0)
+                elif step == "hue" and hue_shift is not None:
+                    # the 8-bit hue is a circle of 180
+                    lut = np.stack([np.round(values + 180 * hue_shift) % 180, values, values], axis=1)
+                    hsv = cv2.LUT(cv2.cvtColor(output, cv2.COLOR_BGR2HSV), lut.astype(np.uint8).reshape(256, 1, 3))
+                    output = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+
+            if order is not None:
+                channels = cv2.split(output)
+                output = cv2.merge([channels[k] for k in order])
+
+            batch.images[i] = output
+
+        return batch
+
+
+class RandomZoomOut:
+    """Place each image on a larger canvas at a random position with a probability, as torchvision v2 does."""
+
+    def __init__(self, max_scale: float = 4.0, fill: int = 0, probability: float = 0.5) -> None:
+        """Initialize the transform.
+
+        Args:
+            max_scale: maximum canvas side as a ratio of the image side, the minimum being 1. Defaults to 4.0.
+            fill: gray level of the canvas. Defaults to 0.
+            probability: probability to zoom out each image. Defaults to 0.5.
+        """
+        self.max_scale = max_scale
+        self.fill = fill
+        self.probability = probability
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Zoom out the images of the batch randomly."""
+        for i, (image, boxes) in enumerate(zip(batch.images, batch.boxes)):
+            if random.random() >= self.probability:
+                continue
+
+            height, width = image.shape[:2]
+            scale = random.uniform(1, self.max_scale)
+            canvas_width, canvas_height = int(width * scale), int(height * scale)
+            left = int((canvas_width - width) * random.random())
+            top = int((canvas_height - height) * random.random())
+            batch.images[i] = cv2.copyMakeBorder(
+                image, top, canvas_height - height - top, left, canvas_width - width - left,
+                cv2.BORDER_CONSTANT, value=[self.fill] * 3
+            )
+            moved = boxes.copy()
+            moved[:, :4] += [left, top, left, top]
+            batch.boxes[i] = moved
+
+        return batch
+
+
+class RandomIoUCrop:
+    """Crop each image to a region overlapping its boxes enough with a probability, as the SSD crop of torchvision v2 does."""
+
+    def __init__(self, min_scale: float = 0.3, max_aspect_ratio: float = 2.0, trials: int = 40, probability: float = 0.8) -> None:
+        """Initialize the transform.
+
+        Args:
+            min_scale: minimum crop side as a ratio of the image side, the maximum being 1. Defaults to 0.3.
+            max_aspect_ratio: maximum ratio of the crop width to its height, also used inverted as the minimum. Defaults to 2.0.
+            trials: number of crops tried for each minimum IoU. Defaults to 40.
+            probability: probability to crop each image. Defaults to 0.8.
+        """
+        self.min_scale = min_scale
+        self.max_aspect_ratio = max_aspect_ratio
+        self.trials = trials
+        self.probability = probability
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Crop the images of the batch randomly, dropping the boxes whose centers fall outside the crop."""
+        for i, (image, boxes) in enumerate(zip(batch.images, batch.boxes)):
+            if random.random() >= self.probability:
+                continue
+
+            height, width = image.shape[:2]
+            centers = (boxes[:, :2] + boxes[:, 2:4]) / 2
+            areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+            ignored = boxes[:, 5] > 0
+            region = None
+
+            # a crop needs a box, not an ignored one, centered in it with enough IoU, and a minimum IoU of 1 keeps the image, which ends the search
+            while region is None:
+                min_iou = random.choice([0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
+
+                if min_iou >= 1:
+                    break
+
+                for _ in range(self.trials):
+                    crop_width = int(width * random.uniform(self.min_scale, 1))
+                    crop_height = int(height * random.uniform(self.min_scale, 1))
+
+                    if crop_width == 0 or crop_height == 0 or not 1 / self.max_aspect_ratio <= crop_width / crop_height <= self.max_aspect_ratio:
+                        continue
+
+                    left = int((width - crop_width) * random.random())
+                    top = int((height - crop_height) * random.random())
+                    right, bottom = left + crop_width, top + crop_height
+                    inside = (left < centers[:, 0]) & (centers[:, 0] < right) & (top < centers[:, 1]) & (centers[:, 1] < bottom)
+                    candidates = inside & ~ignored
+
+                    if not candidates.any():
+                        continue
+
+                    overlap_width = (np.minimum(boxes[candidates, 2], right) - np.maximum(boxes[candidates, 0], left)).clip(0)
+                    overlap_height = (np.minimum(boxes[candidates, 3], bottom) - np.maximum(boxes[candidates, 1], top)).clip(0)
+                    overlaps = overlap_width * overlap_height
+                    ious = overlaps / (areas[candidates] + crop_width * crop_height - overlaps)
+
+                    if ious.max() >= min_iou:
+                        region = (left, top, right, bottom)
+                        break
+
+            if region is None:
+                continue
+
+            left, top, right, bottom = region
+            batch.images[i] = image[top:bottom, left:right].copy()
+            moved = boxes[inside].copy()
+            moved[:, :4] -= [left, top, left, top]
+            batch.boxes[i] = clip_boxes(moved, (0, 0, right - left, bottom - top))
+
+        return batch
+
+
+class DEIMMosaicLike:
+    """Replace each image by a DEIM-style mosaic of 4 images, with the 3 others from the batch and tiles of half the output size."""
+
+    def __init__(self, max_rotation: float = 10.0, max_translation: float = 0.1, min_scale: float = 0.5, max_scale: float = 1.5, fill: int = 0) -> None:
+        """Initialize the transform.
+
+        Args:
+            max_rotation: maximum rotation of the mosaic in degrees. Defaults to 10.0.
+            max_translation: maximum shift of the mosaic, as a ratio of its side. Defaults to 0.1.
+            min_scale: minimum scale of the mosaic. Defaults to 0.5.
+            max_scale: maximum scale of the mosaic. Defaults to 1.5.
+            fill: gray level of the empty areas. Defaults to 0.
+        """
+        self.max_rotation = max_rotation
+        self.max_translation = max_translation
+        self.min_scale = min_scale
+        self.max_scale = max_scale
+        self.fill = fill
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Make a mosaic for each image of the batch, of a size that a later resize brings to the output size."""
+        tile = min(batch.size) // 2
+        count = len(batch.images)
+        images, boxes = [], []
+
+        for i in range(count):
+            sources = [i] + random.choices(range(count), k=3)
+            tiles, pieces = [], []
+
+            # the shorter side of each image becomes the tile size
+            for index in sources:
+                image = batch.images[index]
+                image_height, image_width = image.shape[:2]
+
+                if image_width <= image_height:
+                    new_width, new_height = tile, int(tile * image_height / image_width)
+                else:
+                    new_width, new_height = int(tile * image_width / image_height), tile
+
+                tiles.append(cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_LINEAR))
+                scaled = batch.boxes[index].copy()
+                scaled[:, :4] *= [new_width / image_width, new_height / image_height] * 2
+                pieces.append(scaled)
+
+            # a 2x2 grid of cells as large as the largest tile, each tile at the top left of its cell
+            cell_width = max(t.shape[1] for t in tiles)
+            cell_height = max(t.shape[0] for t in tiles)
+            mosaic = np.full((2 * cell_height, 2 * cell_width, 3), self.fill, np.uint8)
+            offsets = [(0, 0), (cell_width, 0), (0, cell_height), (cell_width, cell_height)]
+
+            for (left, top), image, piece in zip(offsets, tiles, pieces):
+                mosaic[top:top + image.shape[0], left:left + image.shape[1]] = image
+                piece[:, :4] += [left, top, left, top]
+
+            # rotation, scale and shift around the center, with the random draws of torchvision v2 RandomAffine
+            mosaic_height, mosaic_width = mosaic.shape[:2]
+            angle = math.radians(random.uniform(-self.max_rotation, self.max_rotation))
+            shift_x = round(random.uniform(-1, 1) * self.max_translation * mosaic_width)
+            shift_y = round(random.uniform(-1, 1) * self.max_translation * mosaic_height)
+            scale = random.uniform(self.min_scale, self.max_scale)
+            cos, sin = scale * math.cos(angle), scale * math.sin(angle)
+            center_x, center_y = mosaic_width / 2, mosaic_height / 2
+            matrix = np.array([
+                [cos, -sin, center_x + shift_x - cos * center_x + sin * center_y],
+                [sin,  cos, center_y + shift_y - sin * center_x - cos * center_y]
+            ])
+
+            # the boxes take pixel edges as coordinates, cv2 takes pixel centers
+            pixel_matrix = matrix.copy()
+            pixel_matrix[:, 2] += matrix[:, :2] @ [0.5, 0.5] - 0.5
+            images.append(cv2.warpAffine(mosaic, pixel_matrix, (mosaic_width, mosaic_height), flags=cv2.INTER_NEAREST, borderValue=[self.fill] * 3))
+
+            # the box around the 4 moved corners of each box
+            joined = np.concatenate(pieces)
+            corners = joined[:, [[0, 1], [2, 1], [2, 3], [0, 3]]] @ matrix[:, :2].T + matrix[:, 2]
+            moved = joined.copy()
+            moved[:, :2] = corners.min(axis=1)
+            moved[:, 2:4] = corners.max(axis=1)
+            boxes.append(clip_boxes(moved, (0, 0, mosaic_width, mosaic_height)))
+
+        return Batch(images, boxes, batch.size)
+
+
+class MixUp:
+    """Blend each image with the previous one of the batch and keep the boxes of both, with a probability."""
+
+    def __init__(self, probability: float = 0.5, min_ratio: float = 0.45, max_ratio: float = 0.55) -> None:
+        """Initialize the transform.
+
+        Args:
+            probability: probability to blend each batch. Defaults to 0.5.
+            min_ratio: minimum weight of each image itself. Defaults to 0.45.
+            max_ratio: maximum weight of each image itself. Defaults to 0.55.
+        """
+        self.probability = probability
+        self.min_ratio = min_ratio
+        self.max_ratio = max_ratio
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Blend the images of the batch with one weight, the first image with the last one."""
+        check_sizes(batch, "MixUp")
+
+        # a single image would blend with itself
+        if len(batch.images) < 2 or random.random() >= self.probability:
+            return batch
+
+        ratio = random.uniform(self.min_ratio, self.max_ratio)
+        images = [cv2.addWeighted(image, ratio, batch.images[i - 1], 1 - ratio, 0) for i, image in enumerate(batch.images)]
+        boxes = [np.concatenate([own, batch.boxes[i - 1]]) for i, own in enumerate(batch.boxes)]
+        return Batch(images, boxes, batch.size)
+
+
+class OneOf:
+    """Apply one of several transform chains to each image, picked at random with the same probability."""
+
+    def __init__(self, choices: list[list[dict]]) -> None:
+        """Initialize the transform.
+
+        Args:
+            choices: transform chains, each as config blocks in the form of Compose.build.
+        """
+        self.choices = choices
+        self.chains = [build_transforms(blocks) for blocks in choices]
+
+    def __call__(self, batch: Batch) -> Batch:
+        """Give each image of the batch the output of its chain."""
+        picks = [random.randrange(len(self.chains)) for _ in batch.images]
+        images = list(batch.images)
+        boxes = list(batch.boxes)
+
+        # each chain runs on the whole batch, so that batch transforms such as DEIMMosaicLike take images from all of it
+        for choice, chain in enumerate(self.chains):
+            if choice not in picks:
+                continue
+
+            output = Batch(list(batch.images), list(batch.boxes), batch.size)
+
+            for transform in chain:
+                output = transform(output)
+
+            if output.size != batch.size:
+                raise ValueError(f"OneOf needs chains that keep the output size {batch.size}, got {output.size}")
+
+            for i, pick in enumerate(picks):
+                if pick == choice:
+                    images[i] = output.images[i]
+                    boxes[i] = output.boxes[i]
+
+        return Batch(images, boxes, batch.size)
+
+
 # helpers
+def build_transforms(blocks: list[dict]) -> list[Callable]:
+    """Create the transforms of config blocks.
+
+    Args:
+        blocks: transforms in order, each as {"type": class name, "args": constructor arguments}.
+
+    Returns:
+        Transforms in order.
+    """
+    classes = {cls.__name__: cls for cls in TRANSFORMS}
+    transforms = []
+
+    for block in blocks:
+        if block["type"] not in classes:
+            raise ValueError(f"unknown transform {block['type']}, expected one of {sorted(classes)}")
+
+        transform_class = classes[block["type"]]
+        transforms.append(transform_class(**(block.get("args") or {})))
+
+    return transforms
+
+
 def clip_boxes(boxes: np.ndarray, region: tuple[int, int, int, int]) -> np.ndarray:
     """Clip the boxes to a region and drop those under one pixel.
 
@@ -420,11 +752,17 @@ def check_sizes(batch: Batch, name: str) -> None:
 
 
 TRANSFORMS = [
+    DEIMMosaicLike,
     KeepRatioResize,
     Letterbox,
+    MixUp,
     Mosaic,
+    OneOf,
     RandomCrop,
     RandomFlip,
     RandomHSV,
-    RandomScale
+    RandomIoUCrop,
+    RandomPhotometricDistort,
+    RandomScale,
+    RandomZoomOut
 ]

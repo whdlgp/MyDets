@@ -116,6 +116,10 @@ uv run -m cli dataset summary <name>
 | Task-aligned assigner | [TOOD: Task-aligned One-stage Object Detection](https://arxiv.org/abs/2108.07755) |
 | HybridEncoder | [DETRs Beat YOLOs on Real-time Object Detection](https://arxiv.org/abs/2304.08069) |
 | D-FINE decoder | [D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement](https://arxiv.org/abs/2410.13842) |
+| DEIM mosaic, matchability-aware loss, flat cosine schedule | [DEIM: DETR with Improved Matching for Fast Convergence](https://arxiv.org/abs/2412.04234) |
+| MixUp | [mixup: Beyond Empirical Risk Minimization](https://arxiv.org/abs/1710.09412) |
+| MixUp for detection | [Bag of Freebies for Training Object Detection Neural Networks](https://arxiv.org/abs/1902.04103) |
+| IoU crop, zoom out, photometric distortion | [SSD: Single Shot MultiBox Detector](https://arxiv.org/abs/1512.02325) |
 
 ## License
 

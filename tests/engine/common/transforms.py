@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from engine.common.dataset import DetectionDataset
-from engine.common.transforms import Batch, Compose, KeepRatioResize, Letterbox, Mosaic, Normalize, RandomCrop, RandomFlip, RandomHSV, RandomScale, ToBatch
+from engine.common.transforms import Batch, Compose, DEIMMosaicLike, KeepRatioResize, Letterbox, MixUp, Mosaic, Normalize, OneOf, RandomCrop, RandomFlip, RandomHSV, RandomIoUCrop, RandomPhotometricDistort, RandomScale, RandomZoomOut, ToBatch
 from tests.engine.fake_dataset import make_dataset
 
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
@@ -114,6 +114,46 @@ def main():
         print(f"Mosaic on 320x320 images with output size 400x200 -> ValueError: {error}")
     else:
         raise AssertionError("Mosaic must reject images of another size")
+
+    # RandomPhotometricDistort changes the colors only, and the boxes stay
+    batch = RandomPhotometricDistort(probability=1.0)(deepcopy(base))
+    print(f"\nRandomPhotometricDistort(probability=1.0): mean color {base.images[0].mean():.1f} -> {batch.images[0].mean():.1f}")
+    assert not np.array_equal(batch.images[0], base.images[0]) and all(np.array_equal(a, b) for a, b in zip(batch.boxes, base.boxes))
+    stages.append(("RandomPhotometricDistort", batch))
+
+    # RandomZoomOut puts each image on a canvas of 1 to 4 times its sides, and the boxes keep their sizes
+    batch = RandomZoomOut(probability=1.0)(deepcopy(base))
+    print(f"RandomZoomOut(probability=1.0): images {[image.shape[:2] for image in batch.images]}")
+    assert all(320 <= side <= 1280 for image in batch.images for side in image.shape[:2]) and inside(batch)
+    assert all(np.allclose(a[:, 2:4] - a[:, :2], b[:, 2:4] - b[:, :2], atol=1e-3) for a, b in zip(batch.boxes, base.boxes))
+    stages.append(("RandomZoomOut", batch))
+
+    # RandomIoUCrop cuts each image around its boxes, dropping those whose centers fall outside
+    batch = RandomIoUCrop(probability=1.0)(deepcopy(base))
+    print(f"RandomIoUCrop(probability=1.0): images {[image.shape[:2] for image in batch.images]}, boxes per image {[len(b) for b in base.boxes]} -> {[len(b) for b in batch.boxes]}")
+    assert all(side <= 320 for image in batch.images for side in image.shape[:2]) and inside(batch)
+    stages.append(("RandomIoUCrop", batch))
+
+    # DEIMMosaicLike makes each image of 4 tiles of half the output size, moved by a random affine, for a later resize
+    batch = DEIMMosaicLike()(deepcopy(base))
+    print(f"DEIMMosaicLike: images {[image.shape[:2] for image in batch.images]}, boxes per image {[len(b) for b in batch.boxes]}")
+    assert all(image.shape == (320, 320, 3) for image in batch.images) and inside(batch)
+    assert all(len(b) <= 4 * max(len(source) for source in base.boxes) for b in batch.boxes)
+    stages.append(("DEIMMosaicLike", batch))
+
+    # MixUp with probability 1 blends each image with the previous one, the first with the last, and keeps the boxes of both
+    batch = MixUp(1.0)(deepcopy(base))
+    print(f"MixUp(1.0): boxes per image {[len(b) for b in base.boxes]} -> {[len(b) for b in batch.boxes]}")
+    assert np.array_equal(batch.boxes[0], np.concatenate([base.boxes[0], base.boxes[3]]))
+    assert np.abs(batch.images[0].astype(int) - (base.images[0].astype(int) + base.images[3]) / 2).max() <= 0.05 * 255 + 1
+    stages.append(("MixUp(1.0)", batch))
+
+    # OneOf gives each image the output of one chain: flipped, or with the colors changed and the boxes kept
+    batch = OneOf([[{"type": "RandomFlip", "args": {"probability": 1.0}}], [{"type": "RandomHSV"}]])(deepcopy(base))
+    flipped = [np.array_equal(image, cv2.flip(source, 1)) for image, source in zip(batch.images, base.images)]
+    print(f"OneOf(flip, hsv): flipped {flipped}")
+    assert all(f or np.array_equal(b, source) for f, b, source in zip(flipped, batch.boxes, base.boxes))
+    stages.append(("OneOf(flip, hsv)", batch))
 
     # Normalize makes the RGB tensor and the targets, with the ignored boxes in the extras
     images, targets = Normalize(MEAN, STD)(deepcopy(base))
