@@ -259,7 +259,7 @@ class RandomPhotometricDistort:
 
 
 class RandomZoomOut:
-    """Place each image on a larger canvas at a random position with a probability, as torchvision v2 does."""
+    """Shrink each image into a canvas of its size, with a probability."""
 
     max_scale: float
     fill: int
@@ -269,7 +269,7 @@ class RandomZoomOut:
         """Initialize the transform.
 
         Args:
-            max_scale: maximum canvas side as a ratio of the image side, the minimum being 1. Defaults to 4.0.
+            max_scale: maximum shrink of the image sides, the minimum being 1. Defaults to 4.0.
             fill: gray level of the canvas. Defaults to 0.
             probability: probability to zoom out each image. Defaults to 0.5.
         """

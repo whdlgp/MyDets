@@ -121,11 +121,12 @@ def main():
     assert not np.array_equal(batch.images[0], base.images[0]) and all(np.array_equal(a, b) for a, b in zip(batch.boxes, base.boxes))
     stages.append(("RandomPhotometricDistort", batch))
 
-    # RandomZoomOut puts each image on a canvas of 1 to 4 times its sides, and the boxes keep their sizes
+    # RandomZoomOut shrinks each image 1 to 4 times into a canvas of its size, and the boxes shrink with it
     batch = RandomZoomOut(probability=1.0)(deepcopy(base))
-    print(f"RandomZoomOut(probability=1.0): images {[image.shape[:2] for image in batch.images]}")
-    assert all(320 <= side <= 1280 for image in batch.images for side in image.shape[:2]) and inside(batch)
-    assert all(np.allclose(a[:, 2:4] - a[:, :2], b[:, 2:4] - b[:, :2], atol=1e-3) for a, b in zip(batch.boxes, base.boxes))
+    ratios = [float(np.median((a[:, 2] - a[:, 0]) / (b[:, 2] - b[:, 0]))) for a, b in zip(batch.boxes, base.boxes)]
+    print(f"RandomZoomOut(probability=1.0): images {[image.shape[:2] for image in batch.images]}, box width ratios {[round(r, 3) for r in ratios]}")
+    assert all(image.shape == (320, 320, 3) for image in batch.images) and inside(batch)
+    assert all(0.25 - 1e-3 <= r <= 1 + 1e-3 for r in ratios)
     stages.append(("RandomZoomOut", batch))
 
     # RandomIoUCrop cuts each image around its boxes, dropping those whose centers fall outside

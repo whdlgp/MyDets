@@ -437,13 +437,13 @@ class RandomPhotometricDistort:
 
 
 class RandomZoomOut:
-    """Place each image on a larger canvas at a random position with a probability, as torchvision v2 does."""
+    """Shrink each image into a canvas of its size, with a probability."""
 
     def __init__(self, max_scale: float = 4.0, fill: int = 0, probability: float = 0.5) -> None:
         """Initialize the transform.
 
         Args:
-            max_scale: maximum canvas side as a ratio of the image side, the minimum being 1. Defaults to 4.0.
+            max_scale: maximum shrink of the image sides, the minimum being 1. Defaults to 4.0.
             fill: gray level of the canvas. Defaults to 0.
             probability: probability to zoom out each image. Defaults to 0.5.
         """
@@ -459,15 +459,18 @@ class RandomZoomOut:
 
             height, width = image.shape[:2]
             scale = random.uniform(1, self.max_scale)
-            canvas_width, canvas_height = int(width * scale), int(height * scale)
-            left = int((canvas_width - width) * random.random())
-            top = int((canvas_height - height) * random.random())
+            shrunk_width, shrunk_height = max(round(width / scale), 1), max(round(height / scale), 1)
+            left = int((width - shrunk_width) * random.random())
+            top = int((height - shrunk_height) * random.random())
+
+            # the canvas keeps the image size, so the memory does not grow with the scale
+            shrunk = cv2.resize(image, (shrunk_width, shrunk_height), interpolation=cv2.INTER_AREA)
             batch.images[i] = cv2.copyMakeBorder(
-                image, top, canvas_height - height - top, left, canvas_width - width - left,
+                shrunk, top, height - shrunk_height - top, left, width - shrunk_width - left,
                 cv2.BORDER_CONSTANT, value=[self.fill] * 3
             )
             moved = boxes.copy()
-            moved[:, :4] += [left, top, left, top]
+            moved[:, :4] = boxes[:, :4] * ([shrunk_width / width, shrunk_height / height] * 2) + [left, top, left, top]
             batch.boxes[i] = moved
 
         return batch
