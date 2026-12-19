@@ -15,6 +15,7 @@
 #       - matcher costs: class 2, box 5, giou 2
 #       - matcher focal: alpha 0.25, gamma 2
 #       - varifocal loss: alpha 0.75, gamma 2
+#       - matchability-aware loss: gamma 1.5
 
 from collections.abc import Callable
 import copy
@@ -242,7 +243,7 @@ class DFINEDecoderLike(Head):
         num_queries: int = 300, num_denoising: int = 100, label_noise_ratio: float = 0.5, box_noise_scale: float = 1.0,
         reg_max: int = 32, reg_scale: float = 4.0,
         cls_weight: float = 1.0, l1_weight: float = 5.0, giou_weight: float = 2.0, fgl_weight: float = 0.15, ddf_weight: float = 1.5,
-        activation: Callable[..., nn.Module] = nn.ReLU
+        activation: Callable[..., nn.Module] = nn.ReLU, use_mal: bool = False
     ) -> None:
         """Initialize the head.
 
@@ -261,12 +262,13 @@ class DFINEDecoderLike(Head):
             box_noise_scale: scale of the noise of the denoising boxes, relative to their half sizes. Defaults to 1.0.
             reg_max: number of bins of the distribution of each side minus one, even. Defaults to 32.
             reg_scale: distance scale of the bins, where the outer bins are at reg_scale box sizes. Defaults to 4.0.
-            cls_weight: weight of the varifocal loss. Defaults to 1.0.
+            cls_weight: weight of the class loss. Defaults to 1.0.
             l1_weight: weight of the L1 loss of the boxes. Defaults to 5.0.
             giou_weight: weight of the GIoU loss. Defaults to 2.0.
             fgl_weight: weight of the fine-grained localization loss. Defaults to 0.15.
             ddf_weight: weight of the decoupled distillation focal loss. Defaults to 1.5.
             activation: function that creates the activation of the feed-forward networks, such as an activation class. Defaults to nn.ReLU.
+            use_mal: class loss of DEIM, the matchability-aware loss, instead of the varifocal loss. Defaults to False.
         """
         super().__init__(in_channels, in_strides, num_classes)
 
@@ -288,6 +290,7 @@ class DFINEDecoderLike(Head):
         self.giou_weight = giou_weight
         self.fgl_weight = fgl_weight
         self.ddf_weight = ddf_weight
+        self.use_mal = use_mal
         channels = hidden_channels
         prior = -math.log((1 - 0.01) / 0.01)
 
@@ -615,7 +618,7 @@ class DFINEDecoderLike(Head):
         return image_ids, query_ids, gt_boxes, gt_labels
 
     def varifocal(self, logits: Tensor, boxes: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor], num: float) -> Tensor:
-        """Compute the varifocal loss, where the target of a matched query is the IoU at its class.
+        """Compute the varifocal loss, or the matchability-aware loss with use_mal, where the target of a matched query comes from its IoU at its class.
 
         Args:
             logits: class logits of shape (B, N, K).
@@ -633,9 +636,15 @@ class DFINEDecoderLike(Head):
         matched = torch.zeros_like(logits, dtype=torch.bool)
         matched[image_ids, query_ids, gt_labels] = True
 
-        # the unmatched entries are weighted by their own probability, the matched ones by their target
+        # the unmatched entries are weighted by their own probability, the matched ones by their target, or by 1 with the IoU ** 1.5 as the target
         probabilities = logits.sigmoid().detach()
-        weight = 0.75 * probabilities ** 2 * ~matched + target
+
+        if self.use_mal:
+            target = target ** 1.5
+            weight = probabilities ** 1.5 * ~matched + matched
+        else:
+            weight = 0.75 * probabilities ** 2 * ~matched + target
+
         loss = F.binary_cross_entropy_with_logits(logits, target, weight=weight, reduction="none")
         return loss.sum() / num
 
@@ -747,11 +756,12 @@ class DFINEDecoderLike(Head):
             state: unused.
 
         Returns:
-            "vfl", "l1" and "giou" with their weights, and "fgl" and "ddf" when the outputs have the distributions,
+            "vfl" ("mal" with use_mal), "l1" and "giou" with their weights, and "fgl" and "ddf" when the outputs have the distributions,
             each summed over the outputs, and their sum under "loss". Outputs of eval mode give the losses of the last layer.
         """
         num_boxes = max(sum(len(target.labels) for target in targets), 1)
-        parts = {"vfl": 0.0, "l1": 0.0, "giou": 0.0}
+        class_key = "mal" if self.use_mal else "vfl"
+        parts = {class_key: 0.0, "l1": 0.0, "giou": 0.0}
 
         if "corners" in outputs:
             parts["fgl"] = 0.0
@@ -806,7 +816,7 @@ class DFINEDecoderLike(Head):
         # weighted terms of every output, where a NaN term counts as zero
         for logits, boxes, corners, teacher, pairs, num, box_pairs, box_num, box_sides in terms:
             l1, giou = self.box_terms(boxes, box_pairs, box_num)
-            parts["vfl"] = parts["vfl"] + self.cls_weight * self.varifocal(logits, boxes, pairs, num).nan_to_num()
+            parts[class_key] = parts[class_key] + self.cls_weight * self.varifocal(logits, boxes, pairs, num).nan_to_num()
             parts["l1"] = parts["l1"] + self.l1_weight * l1.nan_to_num()
             parts["giou"] = parts["giou"] + self.giou_weight * giou.nan_to_num()
 

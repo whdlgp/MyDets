@@ -150,6 +150,27 @@ def check_loss_decode() -> None:
     print(f"parameters without gradient: {missing}")
     assert not missing
 
+    # use_mal changes only the class loss, to the matchability-aware loss
+    mal_head = DFINEDecoderLike([64, 64], [16, 32], 5, hidden_channels=64, ffn_channels=128, num_layers=3, num_points=(4, 4), num_queries=20, num_denoising=10, use_mal=True)
+    mal_head.load_state_dict(head.state_dict())
+
+    with torch.no_grad():
+        outputs = head(features, targets)
+
+    varifocal = head.loss(outputs, targets, {})
+    mal = mal_head.loss(outputs, targets, {})
+    print("use_mal losses", {name: round(value.item(), 4) for name, value in mal.items()})
+    assert list(mal) == ["loss", "mal", "l1", "giou", "fgl", "ddf"] and all(torch.equal(mal[name], varifocal[name]) for name in ["l1", "giou", "fgl", "ddf"])
+
+    # at probability 0.5: a query on its box gives -log 0.5, an unmatched one 0.5 ** 1.5 * -log 0.5
+    box = torch.tensor([[[0.5, 0.5, 0.2, 0.2], [0.3, 0.3, 0.1, 0.1]]])
+    single = Targets(box[0, :1], torch.tensor([0]), {})
+    pairs = mal_head.gather([(torch.tensor([0]), torch.tensor([0]))], [single])
+    value = mal_head.varifocal(torch.zeros(1, 2, 1), box, pairs, 1.0)
+    expected = math.log(2) * (1 + 0.5 ** 1.5)
+    print(f"matchability-aware loss of one matched and one unmatched query: {value.item():.4f}, expected {expected:.4f}")
+    assert abs(value.item() - expected) < 1e-5
+
     # an image without objects
     empty = Targets(torch.zeros(0, 4), torch.zeros(0, dtype=torch.long), {})
     losses = head.loss(head(features, [empty, targets[1]]), [empty, targets[1]], {})
