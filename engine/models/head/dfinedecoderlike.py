@@ -203,15 +203,16 @@ class DecoderLayer(nn.Module):
 class QualityEstimator(nn.Module):
     """Location quality from the top probabilities of the distance distributions, added to the class logits."""
 
-    def __init__(self, num_bins: int) -> None:
+    def __init__(self, num_bins: int, activation: Callable[..., nn.Module]) -> None:
         """Initialize the layers, adding zero at first.
 
         Args:
             num_bins: number of bins of the distribution of each side.
+            activation: function that creates the activation of the MLP.
         """
         super().__init__()
         self.num_bins = num_bins
-        self.mlp = MLP(20, [64, 1])
+        self.mlp = MLP(20, [64, 1], activation_layer=activation)
         nn.init.zeros_(self.mlp[-2].weight)
         nn.init.zeros_(self.mlp[-2].bias)
 
@@ -267,7 +268,7 @@ class DFINEDecoderLike(Head):
             giou_weight: weight of the GIoU loss. Defaults to 2.0.
             fgl_weight: weight of the fine-grained localization loss. Defaults to 0.15.
             ddf_weight: weight of the decoupled distillation focal loss. Defaults to 1.5.
-            activation: function that creates the activation of the feed-forward networks, such as an activation class. Defaults to nn.ReLU.
+            activation: function that creates the activation of the feed-forward networks and the MLPs, such as an activation class. Defaults to nn.ReLU.
             use_mal: class loss of DEIM, the matchability-aware loss, instead of the varifocal loss. Defaults to False.
         """
         super().__init__(in_channels, in_strides, num_classes)
@@ -309,7 +310,7 @@ class DFINEDecoderLike(Head):
         # query selection from the encoder memory
         self.enc_output = nn.Sequential(nn.Linear(channels, channels), nn.LayerNorm(channels))
         self.enc_score = nn.Linear(channels, num_classes)
-        self.enc_box = MLP(channels, [channels, channels, 4])
+        self.enc_box = MLP(channels, [channels, channels, 4], activation_layer=activation)
         nn.init.xavier_uniform_(self.enc_output[0].weight)
         nn.init.constant_(self.enc_score.bias, prior)
 
@@ -319,13 +320,16 @@ class DFINEDecoderLike(Head):
 
         # decoder layers, starting from the same weights
         layer = DecoderLayer(channels, ffn_channels, num_heads, num_points, activation)
-        estimator = QualityEstimator(reg_max + 1)
+        estimator = QualityEstimator(reg_max + 1, activation)
         self.layers = nn.ModuleList([copy.deepcopy(layer) for _ in range(num_layers)])
         self.estimators = nn.ModuleList([copy.deepcopy(estimator) for _ in range(num_layers)])
-        self.query_position = MLP(4, [2 * channels, channels])
-        self.pre_box = MLP(channels, [channels, channels, 4])
+        self.query_position = MLP(4, [2 * channels, channels], activation_layer=activation)
+        self.pre_box = MLP(channels, [channels, channels, 4], activation_layer=activation)
         self.scores = nn.ModuleList([nn.Linear(channels, num_classes) for _ in range(num_layers)])
-        self.box_heads = nn.ModuleList([MLP(channels, [channels, channels, 4 * (reg_max + 1)]) for _ in range(num_layers)])
+        self.box_heads = nn.ModuleList([
+            MLP(channels, [channels, channels, 4 * (reg_max + 1)], activation_layer=activation)
+            for _ in range(num_layers)
+        ])
         nn.init.xavier_uniform_(self.query_position[0].weight)
         nn.init.xavier_uniform_(self.query_position[3].weight)
 
