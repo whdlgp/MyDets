@@ -3,8 +3,6 @@ name = "mydets"
 version = "0.3.0b1"
 requires-python = "==3.12.*"
 dependencies = [
-    "torch",
-    "torchvision",
     "ruamel.yaml",
     "matplotlib",
     "numpy",
@@ -18,14 +16,38 @@ dependencies = [
     "nicegui",
 ]
 
+[project.optional-dependencies]
+cu132 = ["torch", "torchvision"]
+cu126 = ["torch", "torchvision"]
+cpu = ["torch", "torchvision"]
+
 [tool.uv]
 package = false
+conflicts = [[{ extra = "cu132" }, { extra = "cu126" }, { extra = "cpu" }]]
 
 [tool.uv.sources]
-torch = { index = "pytorch-cu132" }
-torchvision = { index = "pytorch-cu132" }
+torch = [
+    { index = "pytorch-cu132", extra = "cu132" },
+    { index = "pytorch-cu126", extra = "cu126" },
+    { index = "pytorch-cpu", extra = "cpu" }
+]
+torchvision = [
+    { index = "pytorch-cu132", extra = "cu132" },
+    { index = "pytorch-cu126", extra = "cu126" },
+    { index = "pytorch-cpu", extra = "cpu" }
+]
 
 [[tool.uv.index]]
 name = "pytorch-cu132"
 url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
 explicit = true

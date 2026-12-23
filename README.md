@@ -5,16 +5,18 @@
 
 ## Setup
 
-Install [uv](https://docs.astral.sh/uv/), then
+Install [uv](https://docs.astral.sh/uv/).  
+`uv sync` with the extra of your device.  
 
 ```
-uv sync
+uv sync --extra cu132
 ```
 
-| Device | Status |
+| Device | Extra |
 | --- | --- |
-| NVIDIA GPU (Windows, Linux) | Supported |
-| CPU (Windows, Linux) | Supported, slow for training |
+| NVIDIA GPU | `cu132` |
+| NVIDIA GPU, GTX 10 series or older | `cu126` |
+| CPU | `cpu` |
 
 ## Usage
 
