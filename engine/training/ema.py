@@ -1,6 +1,7 @@
 from functools import partial
 import math
 
+import torch
 from torch import Tensor, nn
 from torch.optim.swa_utils import AveragedModel
 
@@ -38,5 +39,4 @@ def update_ema(averaged: list[Tensor], current: list[Tensor], num_averaged: Tens
 
     step_decay = decay * (1 - math.exp(-(num_averaged.item() + 1) / warmup_steps))
 
-    for a, c in zip(averaged, current):
-        a.lerp_(c, 1 - step_decay)
+    torch._foreach_lerp_(averaged, current, 1 - step_decay)

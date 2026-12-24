@@ -206,13 +206,13 @@ class RTMDetSepNormLike(Head):
         best = torch.where(positive, iou, -1.0).argmax(1)
         return positive.any(1), best, iou.gather(1, best[:, None]).squeeze(1)
 
-    def decode(self, outputs: dict[str, Tensor], score_threshold: float = 0.001, nms_pre: int = 30000, nms_iou: float = 0.65, max_detections: int = 300) -> list[Detections]:
+    def decode(self, outputs: dict[str, Tensor], score_threshold: float = 0.001, nms_pre: int = 3000, nms_iou: float = 0.65, max_detections: int = 300) -> list[Detections]:
         """Keep the scores above the threshold, the highest of each level, the boxes with an area, and run the class-wise NMS.
 
         Args:
             outputs: raw outputs of forward.
             score_threshold: scores of the detections must be above it. Defaults to 0.001.
-            nms_pre: maximum number of candidates of each level before the NMS. Defaults to 30000.
+            nms_pre: maximum number of candidates of each level before the NMS. Defaults to 3000.
             nms_iou: IoU threshold of the class-wise NMS. Defaults to 0.65.
             max_detections: maximum number of detections of an image. Defaults to 300.
 
