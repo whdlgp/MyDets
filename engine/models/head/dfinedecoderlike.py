@@ -25,7 +25,7 @@ from scipy.optimize import linear_sum_assignment
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
-from torchvision.ops import MLP, generalized_box_iou
+from torchvision.ops import MLP
 
 from engine.common.structures import Detections, Targets
 from ..base import Head
@@ -49,18 +49,18 @@ def paired_iou(first: Tensor, second: Tensor) -> tuple[Tensor, Tensor]:
     """Compute the IoU and the GIoU of each pair of xyxy boxes.
 
     Args:
-        first: boxes of shape (N, 4).
-        second: boxes of shape (N, 4).
+        first: boxes of shape (..., 4).
+        second: boxes of shape (..., 4), broadcast with the first.
 
     Returns:
-        IoU and GIoU of shape (N,), NaN for a pair without area.
+        IoU and GIoU of shape (...), NaN for a pair without area.
     """
-    area_first = (first[:, 2:] - first[:, :2]).prod(-1)
-    area_second = (second[:, 2:] - second[:, :2]).prod(-1)
-    intersection = (torch.min(first[:, 2:], second[:, 2:]) - torch.max(first[:, :2], second[:, :2])).clamp(min=0).prod(-1)
+    area_first = (first[..., 2:] - first[..., :2]).prod(-1)
+    area_second = (second[..., 2:] - second[..., :2]).prod(-1)
+    intersection = (torch.min(first[..., 2:], second[..., 2:]) - torch.max(first[..., :2], second[..., :2])).clamp(min=0).prod(-1)
     union = area_first + area_second - intersection
     iou = intersection / union
-    enclosure = (torch.max(first[:, 2:], second[:, 2:]) - torch.min(first[:, :2], second[:, :2])).clamp(min=0).prod(-1)
+    enclosure = (torch.max(first[..., 2:], second[..., 2:]) - torch.min(first[..., :2], second[..., :2])).clamp(min=0).prod(-1)
     return iou, iou - (enclosure - union) / enclosure
 
 
@@ -560,22 +560,29 @@ class DFINEDecoderLike(Head):
         sizes = [len(target.labels) for target in targets]
         gt_boxes = torch.cat([target.boxes.float() for target in targets])
         gt_labels = torch.cat([target.labels for target in targets])
-        flat_boxes = boxes.flatten(0, 1)
+        gt_images = torch.arange(len(targets)).repeat_interleave(torch.tensor(sizes)).to(boxes.device)
         matching = []
 
-        # focal cost of the class, L1 cost and GIoU cost of the box, of every query to every ground truth box of the batch
+        # costs of every ground truth box to every query of its image
         with torch.no_grad():
-            probabilities = logits.flatten(0, 1).sigmoid()[:, gt_labels]
+            # focal cost of the class
+            probabilities = logits.sigmoid()[gt_images, :, gt_labels]
             negative = 0.75 * probabilities ** 2 * -torch.log(1 - probabilities + 1e-8)
             positive = 0.25 * (1 - probabilities) ** 2 * -torch.log(probabilities + 1e-8)
-            giou = generalized_box_iou(cxcywh_to_xyxy(flat_boxes), cxcywh_to_xyxy(gt_boxes))
-            cost = 5 * torch.cdist(flat_boxes, gt_boxes, p=1) + 2 * (positive - negative) - 2 * giou
-            cost = torch.where(cost.isnan(), 1.0, cost).unflatten(0, logits.shape[:2]).cpu()
+
+            # L1 cost and GIoU cost of the box
+            image_boxes = boxes[gt_images]
+            gt_boxes = gt_boxes[:, None]
+            l1 = (image_boxes - gt_boxes).abs().sum(-1)
+            giou = paired_iou(cxcywh_to_xyxy(image_boxes), cxcywh_to_xyxy(gt_boxes))[1]
+
+            cost = 5 * l1 + 2 * (positive - negative) - 2 * giou
+            cost = torch.where(cost.isnan(), 1.0, cost).cpu()
 
         # each image with its own ground truth boxes
-        for i, image_cost in enumerate(cost.split(sizes, dim=-1)):
-            rows, columns = linear_sum_assignment(image_cost[i].numpy())
-            matching.append((torch.as_tensor(rows, device=logits.device), torch.as_tensor(columns, device=logits.device)))
+        for image_cost in cost.split(sizes):
+            rows, columns = linear_sum_assignment(image_cost.T.numpy())
+            matching.append((torch.as_tensor(rows), torch.as_tensor(columns)))
 
         return matching
 
@@ -615,10 +622,18 @@ class DFINEDecoderLike(Head):
         Returns:
             Image indices, query indices, cxcywh ground truth boxes and labels of the pairs.
         """
-        image_ids = torch.cat([torch.full_like(rows, i) for i, (rows, _) in enumerate(matching)])
+        counts = torch.tensor([len(rows) for rows, _ in matching])
+        image_ids = torch.arange(len(matching)).repeat_interleave(counts)
         query_ids = torch.cat([rows for rows, _ in matching])
-        gt_boxes = torch.cat([target.boxes.float()[columns] for (_, columns), target in zip(matching, targets)])
-        gt_labels = torch.cat([target.labels[columns] for (_, columns), target in zip(matching, targets)])
+
+        # ground truth indices in the row of every image
+        starts = torch.tensor([0] + [len(target.labels) for target in targets[:-1]]).cumsum(0)
+        gt_ids = torch.cat([columns for _, columns in matching]) + starts[image_ids]
+
+        # one copy to the device
+        image_ids, query_ids, gt_ids = torch.stack([image_ids, query_ids, gt_ids]).to(targets[0].boxes.device)
+        gt_boxes = torch.cat([target.boxes.float() for target in targets])[gt_ids]
+        gt_labels = torch.cat([target.labels for target in targets])[gt_ids]
         return image_ids, query_ids, gt_boxes, gt_labels
 
     def varifocal(self, logits: Tensor, boxes: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor], num: float) -> Tensor:
@@ -656,19 +671,19 @@ class DFINEDecoderLike(Head):
         """Compute the L1 loss and the GIoU loss of the matched boxes.
 
         Args:
-            boxes: cxcywh boxes of shape (B, N, 4).
-            pairs: matched pairs from gather.
+            boxes: cxcywh boxes of each layer, of shape (L, B, N, 4).
+            pairs: matched pairs from gather, the same for every layer.
             num: normalizer of the losses.
 
         Returns:
             L1 loss and GIoU loss, each summed and divided by num.
         """
         image_ids, query_ids, gt_boxes, _ = pairs
-        matched = boxes[image_ids, query_ids]
+        matched = boxes[:, image_ids, query_ids]
         giou = paired_iou(cxcywh_to_xyxy(matched), cxcywh_to_xyxy(gt_boxes))[1]
         return (matched - gt_boxes).abs().sum() / num, (1 - giou).sum() / num
 
-    def side_targets(self, initial: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor]) -> tuple[Tensor, Tensor, Tensor]:
+    def side_targets(self, initial: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor]) -> Tensor:
         """Place the distances from the first boxes to the ground truth sides between their two nearest bins.
 
         Args:
@@ -676,7 +691,7 @@ class DFINEDecoderLike(Head):
             pairs: matched pairs from gather.
 
         Returns:
-            Lower bin index, weight of the lower bin and weight of the upper bin of each side of the pairs, of shape (P * 4,).
+            Target distribution of each side of the pairs, of shape (P, 4, reg_max + 1).
         """
         image_ids, query_ids, gt_boxes, _ = pairs
         reference = initial[image_ids, query_ids]
@@ -686,69 +701,72 @@ class DFINEDecoderLike(Head):
         highs = (corners[:, 2:] - reference[:, :2]) / units
         distances = (torch.cat([lows, highs], dim=1) - 0.5 * self.reg_scale).flatten()
 
-        # weights by the distances to the two bins around, all on the end bin outside the bins
+        # the two bins around each distance
         index = (self.bins[None] <= distances[:, None]).sum(1) - 1
+        lower_index = index.clamp(0, self.reg_max - 1)
+        lower = self.bins[lower_index]
+        upper = self.bins[lower_index + 1]
+
+        # weights by the distances to them, all on the end bin outside the bins
         inside = (index >= 0) & (index < self.reg_max)
-        lower = self.bins[index.clamp(0, self.reg_max - 1)]
-        upper = self.bins[index.clamp(0, self.reg_max - 1) + 1]
         to_lower = (distances - lower).abs()
-        upper_weight = torch.where(inside, to_lower / (to_lower + (upper - distances).abs()), (index >= self.reg_max).float())
-        lower_index = torch.where(index >= self.reg_max, self.reg_max - 1, index.clamp(min=0))
-        return lower_index, 1 - upper_weight, upper_weight
+        to_upper = (upper - distances).abs()
+        upper_weight = torch.where(inside, to_lower / (to_lower + to_upper), (index >= self.reg_max).float())
+
+        # distribution with the two weights at their bins
+        indices = torch.stack([lower_index, lower_index + 1], dim=1)
+        weights = torch.stack([1 - upper_weight, upper_weight], dim=1)
+        distribution = weights.new_zeros(len(distances), self.reg_max + 1)
+        distribution = distribution.scatter(1, indices, weights)
+        return distribution.view(-1, 4, self.reg_max + 1)
 
     def fine_terms(
-        self, corners: Tensor, boxes: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor], num: float,
-        sides: tuple[Tensor, Tensor, Tensor], teacher: tuple[Tensor, Tensor] | None, balance: tuple[float, float]
+        self, corners: Tensor, logits: Tensor, boxes: Tensor, pairs: tuple[Tensor, Tensor, Tensor, Tensor], num: float,
+        sides: Tensor, balance: tuple[float, float]
     ) -> tuple[Tensor, Tensor]:
-        """Compute the fine-grained localization loss and the decoupled distillation focal loss of the distributions.
+        """Compute the fine-grained localization loss and the decoupled distillation focal loss of the distributions, where the last layer teaches every layer.
 
         Args:
-            corners: distribution logits of shape (B, N, 4 * (reg_max + 1)).
-            boxes: cxcywh boxes of shape (B, N, 4).
-            pairs: matched pairs from gather.
+            corners: distribution logits of each layer, of shape (L, B, N, 4 * (reg_max + 1)).
+            logits: class logits of each layer, of shape (L, B, N, K).
+            boxes: cxcywh boxes of each layer, of shape (L, B, N, 4).
+            pairs: matched pairs from gather, the same for every layer.
             num: normalizer of the localization loss.
-            sides: bin targets of the matched sides from side_targets.
-            teacher: logits and distribution logits of the last layer without gradient, or None for no distillation.
+            sides: target distributions of the matched sides from side_targets.
             balance: matched and unmatched side counts that weight the two means of the distillation.
 
         Returns:
-            Localization loss and distillation loss, zero without a teacher or when the teacher is this output.
+            Localization loss and distillation loss, each summed over the layers.
         """
         image_ids, query_ids, gt_boxes, _ = pairs
-        iou = paired_iou(cxcywh_to_xyxy(boxes[image_ids, query_ids]), cxcywh_to_xyxy(gt_boxes))[0].detach()
-        side_iou = iou.repeat_interleave(4)
+        matched_boxes = boxes[:, image_ids, query_ids]
+        iou = paired_iou(cxcywh_to_xyxy(matched_boxes), cxcywh_to_xyxy(gt_boxes))[0].detach()
+        corners = corners.unflatten(-1, (4, self.reg_max + 1))
 
-        # cross entropy to the two bins around the target, weighted by the IoU
-        lower_index, lower_weight, upper_weight = sides
-        matched = corners[image_ids, query_ids].reshape(-1, self.reg_max + 1)
-        lower = F.cross_entropy(matched, lower_index, reduction="none")
-        upper = F.cross_entropy(matched, lower_index + 1, reduction="none")
-        fgl = (side_iou * (lower_weight * lower + upper_weight * upper)).sum() / num
+        # cross entropy to the target distributions, weighted by the IoU
+        matched = F.log_softmax(corners[:, image_ids, query_ids], dim=-1)
+        cross_entropy = -(sides * matched).sum(-1)
+        fgl = (iou[..., None] * cross_entropy).sum() / num
 
-        if teacher is None:
-            return fgl, corners.sum() * 0
+        # KL divergence of every layer to the last one at temperature 5
+        student = F.log_softmax(corners / 5, dim=-1)
+        target = F.softmax(corners[-1].detach() / 5, dim=-1)
+        divergence = F.kl_div(student, target, reduction="none").sum(-1).mean(-1)
 
-        teacher_logits, teacher_corners = teacher
+        # weighted by the IoU of the matched queries and the score of the last layer of the others
+        scores = logits[-1].detach().sigmoid().max(-1).values
+        weight = scores.repeat(len(corners), 1, 1)
+        weight[:, image_ids, query_ids] = iou.to(weight.dtype)
+        loss = weight * 25 * divergence
 
-        if torch.equal(corners, teacher_corners):
-            return fgl, corners.sum() * 0
-
-        # KL divergence to the teacher at temperature 5, weighted by the IoU of the matched queries and the teacher score of the others
-        weight = teacher_logits.sigmoid().max(-1).values
-        weight[image_ids, query_ids] = iou.to(weight.dtype)
-        mask = torch.zeros_like(weight, dtype=torch.bool)
+        # means of the matched and the unmatched queries of a layer, weighted by the square roots of their counts
+        mask = torch.zeros_like(scores, dtype=torch.bool)
         mask[image_ids, query_ids] = True
-        student = F.log_softmax(corners.reshape(-1, self.reg_max + 1) / 5, dim=-1)
-        target = F.softmax(teacher_corners.reshape(-1, self.reg_max + 1) / 5, dim=-1)
-        divergence = F.kl_div(student, target, reduction="none").sum(-1)
-        loss = weight.flatten().repeat_interleave(4) * 25 * divergence
-        mask = mask.flatten().repeat_interleave(4)
-
-        # means of the matched and the unmatched sides, weighted by the square roots of their counts
-        matched_count, unmatched_count = balance
         matched_mean = (loss * mask).sum() / mask.sum().clamp(min=1)
         unmatched_mean = (loss * ~mask).sum() / (~mask).sum().clamp(min=1)
-        ddf = (matched_mean * matched_count ** 0.5 + unmatched_mean * unmatched_count ** 0.5) / (matched_count ** 0.5 + unmatched_count ** 0.5)
+        matched_root = balance[0] ** 0.5
+        unmatched_root = balance[1] ** 0.5
+        ddf = (matched_mean * matched_root + unmatched_mean * unmatched_root) / (matched_root + unmatched_root)
         return fgl, ddf
 
     def loss(self, outputs: dict[str, Tensor], targets: list[Targets], state: dict[str, int | float]) -> dict[str, Tensor]:
@@ -771,30 +789,31 @@ class DFINEDecoderLike(Head):
             parts["fgl"] = 0.0
             parts["ddf"] = 0.0
 
-        # outputs with their own matching: the last layer, the earlier layers, the first boxes and the selected queries
-        matched = [(outputs["logits"], outputs["boxes"], outputs.get("corners"), None)]
+        # outputs with their own matching, stacked in this order: every layer, the first boxes and the selected queries
+        logits = outputs["logits"][None]
+        boxes = outputs["boxes"][None]
+        corners = None
 
-        if "aux_logits" in outputs:
-            teacher = (outputs["logits"].detach(), outputs["corners"].detach())
+        if "corners" in outputs:
+            logits = torch.cat([outputs["aux_logits"], logits, outputs["pre_logits"][None], outputs["enc_logits"][None]])
+            boxes = torch.cat([outputs["aux_boxes"], boxes, outputs["pre_boxes"][None], outputs["enc_boxes"][None]])
+            corners = torch.cat([outputs["aux_corners"], outputs["corners"][None]])
 
-            for logits, boxes, corners in zip(outputs["aux_logits"], outputs["aux_boxes"], outputs["aux_corners"]):
-                matched.append((logits, boxes, corners, teacher))
+        # matching of each output for the class loss
+        matching = self.match(logits.flatten(0, 1), boxes.flatten(0, 1), targets * len(logits))
+        pairs = self.gather(matching, targets * len(logits))
 
-            matched.append((outputs["pre_logits"], outputs["pre_boxes"], None, None))
-            matched.append((outputs["enc_logits"], outputs["enc_boxes"], None, None))
-
-        matchings = [self.match(logits, boxes, targets) for logits, boxes, _, _ in matched]
+        # united matching for the box and distribution losses
+        batch = len(targets)
+        matchings = [matching[i:i + batch] for i in range(0, len(matching), batch)]
         united = self.gather(self.unite(matchings), targets)
         united_count = max(len(united[0]), 1)
         sides = self.side_targets(outputs["pre_boxes"].detach(), united) if "corners" in outputs else None
         matched_sides = 4 * len(united[0])
         balance = (matched_sides, 4 * outputs["logits"].shape[:2].numel() - matched_sides)
-        terms = []
+        terms = [(logits, boxes, corners, pairs, num_boxes, united, united_count, sides)]
 
-        for (logits, boxes, corners, teacher), matching in zip(matched, matchings):
-            terms.append((logits, boxes, corners, teacher, self.gather(matching, targets), num_boxes, united, united_count, sides))
-
-        # denoising outputs with the fixed matching of their groups
+        # denoising outputs in the same order, with the fixed matching of their groups
         if "dn_logits" in outputs:
             most = max(len(target.labels) for target in targets)
             groups = outputs["dn_logits"].shape[2] // (2 * most)
@@ -802,30 +821,30 @@ class DFINEDecoderLike(Head):
 
             for target in targets:
                 count = len(target.labels)
-                group_starts = torch.arange(groups, device=target.labels.device)[:, None] * 2 * most
-                rows = (group_starts + torch.arange(count, device=target.labels.device)[None]).flatten()
-                columns = torch.arange(count, device=target.labels.device).repeat(groups)
+                group_starts = torch.arange(groups)[:, None] * 2 * most
+                rows = (group_starts + torch.arange(count)[None]).flatten()
+                columns = torch.arange(count).repeat(groups)
                 dn_matching.append((rows, columns))
 
+            logits = torch.cat([outputs["dn_logits"], outputs["dn_pre_logits"][None]])
+            boxes = torch.cat([outputs["dn_boxes"], outputs["dn_pre_boxes"][None]])
+            pairs = self.gather(dn_matching * len(logits), targets * len(logits))
             dn_pairs = self.gather(dn_matching, targets)
             dn_num = num_boxes * groups
             dn_sides = self.side_targets(outputs["dn_pre_boxes"].detach(), dn_pairs)
-            dn_teacher = (outputs["dn_logits"][-1].detach(), outputs["dn_corners"][-1].detach())
+            terms.append((logits, boxes, outputs["dn_corners"], pairs, dn_num, dn_pairs, dn_num, dn_sides))
 
-            for logits, boxes, corners in zip(outputs["dn_logits"], outputs["dn_boxes"], outputs["dn_corners"]):
-                terms.append((logits, boxes, corners, dn_teacher, dn_pairs, dn_num, dn_pairs, dn_num, dn_sides))
-
-            terms.append((outputs["dn_pre_logits"], outputs["dn_pre_boxes"], None, None, dn_pairs, dn_num, dn_pairs, dn_num, None))
-
-        # weighted terms of every output, where a NaN term counts as zero
-        for logits, boxes, corners, teacher, pairs, num, box_pairs, box_num, box_sides in terms:
+        # weighted terms of each stack, where a NaN term counts as zero
+        for logits, boxes, corners, pairs, num, box_pairs, box_num, box_sides in terms:
+            varifocal = self.varifocal(logits.flatten(0, 1), boxes.flatten(0, 1), pairs, num)
             l1, giou = self.box_terms(boxes, box_pairs, box_num)
-            parts[class_key] = parts[class_key] + self.cls_weight * self.varifocal(logits, boxes, pairs, num).nan_to_num()
+            parts[class_key] = parts[class_key] + self.cls_weight * varifocal.nan_to_num()
             parts["l1"] = parts["l1"] + self.l1_weight * l1.nan_to_num()
             parts["giou"] = parts["giou"] + self.giou_weight * giou.nan_to_num()
 
             if corners is not None:
-                fgl, ddf = self.fine_terms(corners, boxes, box_pairs, box_num, box_sides, teacher, balance)
+                layers = len(corners)
+                fgl, ddf = self.fine_terms(corners, logits[:layers], boxes[:layers], box_pairs, box_num, box_sides, balance)
                 parts["fgl"] = parts["fgl"] + self.fgl_weight * fgl.nan_to_num()
                 parts["ddf"] = parts["ddf"] + self.ddf_weight * ddf.nan_to_num()
 
