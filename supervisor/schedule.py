@@ -128,6 +128,23 @@ class Schedules:
             if info.owner == owner and info.running:
                 self.trainings.stop(info.name)
 
+    def delete(self, name: str) -> None:
+        """Delete a schedule and the files of its process, refusing one that runs.
+
+        Args:
+            name: schedule name.
+        """
+        infos = {info.name: info for info in self.list()}
+
+        if name not in infos:
+            raise ValueError(f"no schedule {name}")
+
+        if infos[name].running:
+            raise ValueError(f"{name} is running")
+
+        self.processes.delete(f"schedule.{name}", log=True)
+        (self.schedules_dir / f"{name}.yaml").unlink()
+
     def list(self) -> list[ScheduleInfo]:
         """List the schedule files by name, with whether each runs and the state of each training."""
         if not self.schedules_dir.exists():

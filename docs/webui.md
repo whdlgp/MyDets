@@ -34,6 +34,7 @@ uv run -m webui --secure
 
 - Every training in `runs/`, filtered by state
 - New training: choose a config and a free device
+- Delete: removes `runs/<name>/`, the config stays
 
 A training has five tabs.
 
@@ -57,6 +58,7 @@ A training has five tabs.
 
 - Presets in `configs/`, your configs in `configs/user/`
 - A preset or a finished config is read-only, copy it to change it
+- Delete: only your configs, not presets
 
 <img src="../assets/webui/config-editor.png" alt="Config editor" width="720">
 
@@ -84,3 +86,4 @@ A training has five tabs.
 - Choose devices and configs, change the order, save
 - Stopped trainings start first, then new ones
 - Stop also stops the trainings of the schedule
+- Delete: removes the schedule, its trainings stay

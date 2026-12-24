@@ -282,6 +282,30 @@ def test_trainings(tmp_dir: Path) -> None:
     assert listed == {good: ("done", "cpu"), broken: ("failed", "cpu"), long: ("stopped", None)}
     print(f"trainings: {listed}")
 
+    # delete refuses a path, a missing training and one whose prediction runs, and changes nothing
+    predict = f"predict.{good}"
+    processes.start(predict, ["-c", CONFIG["long"]])
+    before = sorted(runs_dir.rglob("*"))
+
+    for name in ["", "..", f"{good}/..", f"{CONFIG['prefix']}_nothing", good]:
+        try:
+            trainings.delete(name)
+            raise AssertionError(f"{name!r} was deleted")
+        except ValueError as error:
+            print(f"refused: {error}")
+
+    assert sorted(runs_dir.rglob("*")) == before
+    processes.stop(predict)
+    wait_for(lambda: delete(processes.root / f"{predict}.log"))
+
+    # delete removes only that training with its process files, and its config stays
+    others = [path for path in before if path.relative_to(runs_dir).parts[0] != good]
+    trainings.delete(good)
+    trainings.delete(broken)
+    assert sorted(runs_dir.rglob("*")) == others and trainings.state(good) == trainings.state(broken) == "new"
+    assert not list(processes.root.glob(f"*{good}.*")) and (Path(PROCESS_CONFIG["configs_dir"]) / f"{good}.yaml").exists()
+    print("delete: the output and the process files are gone, the config and the other trainings stay")
+
 
 if __name__ == "__main__":
     main()

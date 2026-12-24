@@ -1,7 +1,7 @@
 from nicegui import ui
 
 from supervisor.schedule import ScheduleInfo, Schedules
-from webui.common.components import Dialog, Table, confirm, danger_button, empty_state, multi_select, page_header, primary_button, progress_bar, run_command, secondary_button, state_pill, stop_click, text_button
+from webui.common.components import Dialog, Table, confirm, danger_button, empty_state, icon_button, multi_select, page_header, primary_button, progress_bar, run_command, secondary_button, state_pill, stop_click, text_button
 from webui.common.configs import list_configs
 from webui.common.devices import list_all_devices
 from webui.common.layout import frame
@@ -14,7 +14,7 @@ CONFIG = {
         ("Name", "minmax(160px, 1fr)"),
         ("Devices", "minmax(140px, 1fr)"),
         ("Trainings", "200px"),
-        ("", "110px")
+        ("", "150px")
     ]
 }
 
@@ -70,6 +70,7 @@ class SchedulesPage:
                     danger_button("Stop", "stop", lambda: self.ask_stop(info.name))
                 else:
                     secondary_button("Start", "play_arrow", lambda: self.start(info.name))
+                    icon_button("delete_outline", "Delete", lambda: self.ask_delete(info.name))
 
     def start(self, name: str) -> None:
         """Start a schedule."""
@@ -83,6 +84,15 @@ class SchedulesPage:
     def stop(self, name: str) -> None:
         """Stop a schedule and its trainings."""
         if run_command(lambda: Schedules().stop(name), f"Stopped {name}"):
+            self.watcher.refresh()
+
+    def ask_delete(self, name: str) -> None:
+        """Ask before deleting a schedule."""
+        confirm(f"Delete {name}? This can not be undone. Its trainings stay.", "Delete", lambda: self.delete(name))
+
+    def delete(self, name: str) -> None:
+        """Delete a schedule."""
+        if run_command(lambda: Schedules().delete(name), f"Deleted {name}"):
             self.watcher.refresh()
 
 

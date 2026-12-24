@@ -70,6 +70,7 @@ uv run -m cli train <command> <name> [--device DEVICE]
 | `log <name>` | Follows the output, Ctrl+C closes only the view |
 | `list` | State, epoch, best mAP50-95 and time of every training |
 | `stop <name>` | Stops a training |
+| `delete <name>` | Deletes `runs/<name>/`, the config stays |
 
 | State | Meaning |
 | --- | --- |
@@ -98,6 +99,7 @@ uv run -m cli schedule start night
 | `save <name>` | Saves `schedules/<name>.yaml`, also while it runs |
 | `start <name>` | Starts in the background |
 | `stop <name>` | Stops the schedule and the trainings it started |
+| `delete <name>` | Deletes the schedule, its trainings stay |
 | `list` | Every schedule with its devices and the state of each training |
 
 - `--configs`: config names, trained in this order, stopped ones first

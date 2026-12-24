@@ -138,6 +138,12 @@ def run_tests(tmp_dir: Path) -> None:
     # stop a schedule that ended, which only removes its state file
     assert capture(lambda: commands.stop_schedule(schedule)) == f"Stopped: {schedule}\n"
 
+    # delete a schedule and a training
+    assert capture(lambda: commands.delete_schedule(schedule)) == f"Deleted: {schedule}\n"
+    assert schedule not in capture(commands.list_schedules)
+    assert capture(lambda: commands.delete_training(b)) == f"Deleted: {b}\n"
+    assert not (Path(PROCESS_CONFIG["runs_dir"]) / b).exists()
+
     # refused requests raise ValueError, and the command line prints only the message
     for call in [lambda: commands.start_training(a, "cpu"), lambda: commands.stop_training(f"{prefix}_none"), lambda: commands.show_log(f"{prefix}_none"), lambda: commands.start_schedule(f"{prefix}_none"), lambda: commands.report(f"{prefix}_none"), lambda: commands.summarize_dataset(f"{prefix}_none"), lambda: commands.run_onnx(a, "none.onnx", str(image)), lambda: commands.run_onnx(a, str(onnx_path), str(image)), lambda: commands.export_onnx(a, weights=["none.pt"])]:
         try:

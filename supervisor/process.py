@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import sys
 
@@ -151,7 +152,19 @@ class Processes:
                 with suppress(psutil.NoSuchProcess):
                     process.kill()
 
-        path.unlink()
+        self.delete(name)
+
+    def delete(self, name: str, log: bool = False) -> None:
+        """Delete the state file of a process that does not run.
+
+        Args:
+            name: process name.
+            log: whether to delete the log file too. Defaults to False.
+        """
+        if log:
+            (self.root / f"{name}.log").unlink(missing_ok=True)
+
+        (self.root / f"{name}.json").unlink(missing_ok=True)
 
     def list(self) -> list[ProcessInfo]:
         """List the processes with a state file, by name."""
@@ -228,6 +241,32 @@ class Trainings:
             raise ValueError(f"{name} belongs to {info.owner}, stop the schedule instead")
 
         self.processes.stop(name)
+
+    def delete(self, name: str) -> None:
+        """Delete the output of a training and the files of its processes, refusing one that is in use.
+
+        Args:
+            name: config name.
+        """
+        # only a listed name is deleted, so that a path is never taken for a training
+        if name not in [info.name for info in self.list()]:
+            raise ValueError(f"no training {name}")
+
+        process_names = [f"predict.{name}", f"report.{name}", f"onnx.{name}", name]
+        running = [info.name for info in self.processes.list() if info.running and info.name in process_names]
+
+        if running:
+            raise ValueError(f"{running[0]} is running")
+
+        # the output last, so that the training stays listed until everything is deleted
+        try:
+            for process_name in process_names:
+                self.processes.delete(process_name, log=True)
+
+            if (self.runs_dir / name).exists():
+                shutil.rmtree(self.runs_dir / name)
+        except PermissionError:
+            raise ValueError(f"{name} is open in another program, delete it again")
 
     def state(self, name: str) -> str:
         """Judge the state of a training from its state file and its output.

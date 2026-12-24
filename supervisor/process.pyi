@@ -57,6 +57,15 @@ class Processes:
         """
         ...
 
+    def delete(self, name: str, log: bool = ...) -> None:
+        """Delete the state file of a process that does not run.
+
+        Args:
+            name: process name.
+            log: whether to delete the log file too. Defaults to False.
+        """
+        ...
+
     def list(self) -> list[ProcessInfo]:
         """List the processes with a state file, by name."""
         ...
@@ -101,6 +110,14 @@ class Trainings:
 
     def stop(self, name: str) -> None:
         """Stop a training, which keeps its last.pt to resume from, refusing one that a running schedule started.
+
+        Args:
+            name: config name.
+        """
+        ...
+
+    def delete(self, name: str) -> None:
+        """Delete the output of a training and the files of its processes, refusing one that is in use.
 
         Args:
             name: config name.

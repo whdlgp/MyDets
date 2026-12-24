@@ -1,13 +1,15 @@
 from collections.abc import Callable
 from typing import Any
 
+from nicegui import ui
+
 from supervisor.process import Trainings
-from webui.common.components import confirm, danger_button, run_command
+from webui.common.components import confirm, danger_button, icon_button, run_command
 from webui.common.devices import device_menu
 
 
 class TrainingActions:
-    """Stop button of a running training, or start menu of one that can start."""
+    """Stop button of a running training, or start menu of one that can start and delete button."""
 
     def __init__(self, name: str, state: str, on_done: Callable[[], Any], primary: bool = True) -> None:
         """Draw the button that fits the state.
@@ -26,6 +28,9 @@ class TrainingActions:
         elif state in ("new", "stopped", "failed"):
             device_menu("Start" if state == "new" else "Resume", self.start, primary)
 
+        if state != "training":
+            icon_button("delete_outline", "Delete", self.ask_delete)
+
     def start(self, device: str) -> None:
         """Start the training on a device."""
         if run_command(lambda: Trainings().start(self.name, device), f"Started {self.name} on {device}"):
@@ -39,3 +44,12 @@ class TrainingActions:
         """Stop the training."""
         if run_command(lambda: Trainings().stop(self.name), f"Stopped {self.name}"):
             self.on_done()
+
+    def ask_delete(self) -> None:
+        """Ask before deleting the training."""
+        confirm(f"Delete {self.name}? This can not be undone. Its weights and results are deleted, its config stays.", "Delete", self.delete)
+
+    def delete(self) -> None:
+        """Delete the training and go to the list, since its page is gone."""
+        if run_command(lambda: Trainings().delete(self.name)):
+            ui.navigate.to("/trainings")

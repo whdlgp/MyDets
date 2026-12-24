@@ -4,9 +4,9 @@ from pathlib import Path
 from nicegui import ui
 
 from supervisor.process import CONFIG as PROCESS_CONFIG, find_config
-from webui.common.components import Table, empty_state, menu_button, page_header, pill, secondary_button, stop_click
+from webui.common.components import Table, confirm, empty_state, icon_button, menu_button, page_header, pill, run_command, secondary_button, stop_click
 from webui.common.config_editor import ConfigEditor
-from webui.common.configs import is_editable, list_configs, read_config, summarize
+from webui.common.configs import delete_config, is_editable, list_configs, read_config, summarize
 from webui.common.layout import frame
 from webui.common.watch import Watcher
 
@@ -15,7 +15,7 @@ CONFIG = {
         ("Name", "minmax(220px, 1fr)"),
         ("Model", "minmax(260px, 2fr)"),
         ("", "110px"),
-        ("", "210px")
+        ("", "250px")
     ]
 }
 
@@ -83,6 +83,7 @@ class ConfigsPage:
             with stop_click(ui.row().classes("justify-end gap-2 no-wrap")):
                 secondary_button("Edit" if row.editable else "View", "edit" if row.editable else "visibility", lambda: self.open(row))
                 secondary_button("Copy", "content_copy", lambda: self.copy(row.name))
+                icon_button("delete_outline", "Delete", lambda: self.ask_delete(row.name)).set_enabled(not row.preset)
 
     def open(self, row: ConfigRow) -> None:
         """Open a config in the editor, read only once it is trained."""
@@ -91,6 +92,15 @@ class ConfigsPage:
     def copy(self, name: str) -> None:
         """Open a copy of a config as a new config."""
         ConfigEditor(f"{name}_copy", read_config(name), editable=True, new=True, on_saved=self.saved)
+
+    def ask_delete(self, name: str) -> None:
+        """Ask before deleting a config."""
+        confirm(f"Delete {name}? This can not be undone. The results of its training stay.", "Delete", lambda: self.delete(name))
+
+    def delete(self, name: str) -> None:
+        """Delete a config."""
+        if run_command(lambda: delete_config(name), f"Deleted {name}"):
+            self.watcher.refresh()
 
     def saved(self, name: str) -> None:
         """Draw the list now, after a config was saved."""

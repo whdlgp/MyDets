@@ -44,6 +44,14 @@ class Schedules:
         """
         ...
 
+    def delete(self, name: str) -> None:
+        """Delete a schedule and the files of its process, refusing one that runs.
+
+        Args:
+            name: schedule name.
+        """
+        ...
+
     def list(self) -> list[ScheduleInfo]:
         """List the schedule files by name, with whether each runs and the state of each training."""
         ...

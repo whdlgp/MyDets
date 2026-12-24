@@ -17,12 +17,12 @@ CONFIG = {
     "columns": [
         ("Status", "110px"),
         ("Name", "minmax(160px, 1.4fr)"),
-        ("Model", "minmax(200px, 2fr)"),
+        ("Model", "minmax(90px, 2fr)"),
         ("Device", "70px"),
         ("Progress", "150px"),
         ("Best mAP", "80px"),
         ("Time", "80px"),
-        ("", "110px")
+        ("", "150px")
     ]
 }
 

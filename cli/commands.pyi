@@ -17,6 +17,15 @@ def stop_training(name: str) -> None:
     ...
 
 
+def delete_training(name: str) -> None:
+    """Delete the output of a training, which can not be undone.
+
+    Args:
+        name: config name.
+    """
+    ...
+
+
 def list_trainings() -> None:
     """Print every training with its state, device, finished epochs, progress, best mAP and time."""
     ...
@@ -53,6 +62,15 @@ def start_schedule(name: str) -> None:
 
 def stop_schedule(name: str) -> None:
     """Stop a schedule and the trainings it started.
+
+    Args:
+        name: schedule name.
+    """
+    ...
+
+
+def delete_schedule(name: str) -> None:
+    """Delete a schedule, whose trainings stay.
 
     Args:
         name: schedule name.

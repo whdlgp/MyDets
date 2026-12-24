@@ -85,11 +85,12 @@ def run_tests(tmp_dir: Path) -> None:
     schedules.start(f"{prefix}_order")
     assert schedule("order").running
 
-    try:
-        schedules.start(f"{prefix}_order")
-        raise AssertionError("a running schedule was started again")
-    except ValueError as error:
-        print(f"refused: {error}")
+    for call in [schedules.start, schedules.delete]:
+        try:
+            call(f"{prefix}_order")
+            raise AssertionError("a running schedule was started again or deleted")
+        except ValueError as error:
+            print(f"refused: {error}")
 
     most_training = 0
 
@@ -100,6 +101,19 @@ def run_tests(tmp_dir: Path) -> None:
     assert most_training == 1 and schedule("order").states == ["done", "done"]
     assert console("order").splitlines() == [f"{a}: started on cpu", f"{a}: done", f"{b}: started on cpu", f"{b}: done", "Finished."]
     print(f"order:\n{console('order')}")
+
+    # delete refuses a missing schedule and a path, and removes only the schedule with its process files
+    for name in [f"{prefix}_nothing", f"../schedules/{prefix}_order"]:
+        try:
+            schedules.delete(name)
+            raise AssertionError(f"{name} was deleted")
+        except ValueError as error:
+            print(f"refused: {error}")
+
+    schedules.delete(f"{prefix}_order")
+    assert not list(Path(PROCESS_CONFIG["schedules_dir"]).glob(f"{prefix}_order*")) and not list(Processes().root.glob(f"schedule.{prefix}_order*"))
+    assert trainings.state(a) == trainings.state(b) == "done"
+    print("delete: the schedule and its process files are gone, the trainings stay")
 
     # a training of a running schedule can not be stopped alone, and stopping the schedule resumes it later
     c, d = make("c", epochs=50) + make("d")

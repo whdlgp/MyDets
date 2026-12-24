@@ -105,6 +105,23 @@ def save_config(name: str, text: str, new: bool) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def delete_config(name: str) -> None:
+    """Delete a user config, refusing a preset and one that is training.
+
+    Args:
+        name: config name.
+    """
+    path = find_config(name)
+
+    if path.parent != Path(PROCESS_CONFIG["user_configs_dir"]):
+        raise ValueError(f"{name} is a preset, only a user config can be deleted")
+
+    if Trainings().state(name) == "training":
+        raise ValueError(f"{name} is training")
+
+    path.unlink()
+
+
 def list_dataset_dirs() -> list[str]:
     """List the datasets in the data directory that have a names.txt."""
     return [info.path.as_posix() for info in Datasets().list() if (info.path / "names.txt").is_file()]
