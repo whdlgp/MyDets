@@ -63,10 +63,10 @@ class Checkpoint:
         if not fitting:
             raise ValueError(f"no layer of {self.path} fits the model")
 
-        kept = Counter(name.split(".")[0] for name in current if name not in fitting)
+        skipped = Counter(name.split(".")[0] for name in current if name not in fitting)
         model.load_state_dict(fitting, strict=False)
-        kept_parts = f" ({', '.join(f'{part} {count}' for part, count in kept.items())})" if kept else ""
-        print(f"init weights: {len(fitting)} loaded, {kept.total()} kept{kept_parts}")
+        skipped_parts = f" ({', '.join(f'{part} {count}' for part, count in skipped.items())})" if skipped else ""
+        print(f"init weights: {len(fitting)} loaded, {skipped.total()} skipped{skipped_parts}")
 
 
 def move_to_cpu(value: object) -> object:
