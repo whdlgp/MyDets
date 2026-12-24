@@ -193,7 +193,7 @@ class DecoderLayer(nn.Module):
             Queries of shape (B, N, C).
         """
         query = queries + position
-        queries = self.norm1(queries + self.self_attention(query, query, queries, attn_mask=mask)[0])
+        queries = self.norm1(queries + self.self_attention(query, query, queries, need_weights=False, attn_mask=mask)[0])
         sampled = self.cross_attention(queries + position, boxes, values)
         queries = self.gate(queries, sampled)
         queries = queries + self.linear2(self.act(self.linear1(queries)))
