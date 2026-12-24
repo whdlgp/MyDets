@@ -174,37 +174,42 @@ class RTMDetSepNormLike(Head):
         height, width = outputs["cls_0"].shape[-2:]
         return cls, reg, torch.cat(points), counts, (width * self.in_strides[0], height * self.in_strides[0])
 
-    def assign(self, scores: Tensor, boxes: Tensor, points: Tensor, gt_boxes: Tensor, gt_labels: Tensor, gt_mask: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    def assign(self, scores: Tensor, boxes: Tensor, points: Tensor, gt_boxes: Tensor, gt_labels: Tensor, gt_images: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         """Pick the positive points of every ground truth box with the task-aligned assigner, among the top_k points by the alignment metric the ones inside the box.
 
         Args:
             scores: scores after the sigmoid of shape (B, P, num_classes).
             boxes: predicted xyxy boxes of shape (B, P, 4).
             points: points of shape (P, 2).
-            gt_boxes: xyxy ground truth boxes of shape (B, G, 4), padded.
-            gt_labels: labels of shape (B, G).
-            gt_mask: whether each of the G entries is a real box, of shape (B, G).
+            gt_boxes: xyxy ground truth boxes of every image in a row, of shape (G, 4).
+            gt_labels: labels of shape (G,).
+            gt_images: index of the image of each box, of shape (G,).
 
         Returns:
             Whether each point is positive of shape (B, P), the index of the ground truth box of each point, and the IoU with it.
         """
         eps = 1e-9
-        deltas = torch.cat([points[None, None] - gt_boxes[:, :, None, :2], gt_boxes[:, :, None, 2:] - points[None, None]], dim=-1)
-        allowed = (deltas.min(-1).values > eps) & gt_mask[:, :, None]
-        iou = batch_iou(gt_boxes, boxes)
-        score = scores.transpose(1, 2).gather(1, gt_labels[:, :, None].expand(-1, -1, scores.shape[1]))
+        deltas = torch.cat([points - gt_boxes[:, None, :2], gt_boxes[:, None, 2:] - points], dim=-1)
+        allowed = deltas.min(-1).values > eps
+        iou = batch_iou(gt_boxes[:, None], boxes[gt_images]).squeeze(1)
+        score = scores[gt_images, :, gt_labels]
 
         # the alignment metric in the log, which keeps the order of score^alpha * iou^beta without underflow
         metric = self.alpha * torch.log(score + eps) + self.beta * torch.log(iou + eps)
         top = metric.topk(min(self.top_k, metric.shape[-1]), dim=-1).indices
-        candidate = torch.zeros_like(allowed).scatter_(2, top, True)
+        candidate = torch.zeros_like(allowed).scatter_(1, top, True)
 
         # of the top candidates, only the points inside the box and with an overlap stay
         positive = candidate & allowed & (score ** self.alpha * iou ** self.beta > 0)
 
         # a point of several ground truth boxes goes to the one with the highest IoU
-        best = torch.where(positive, iou, -1.0).argmax(1)
-        return positive.any(1), best, iou.gather(1, best[:, None]).squeeze(1)
+        iou = torch.where(positive, iou, 0.0)
+        images = gt_images[:, None].expand_as(iou)
+        best_iou = torch.zeros_like(boxes[..., 0]).scatter_reduce(0, images, iou, "amax")
+        rows = torch.arange(len(gt_boxes), device=boxes.device)[:, None]
+        rows = torch.where(iou == best_iou[gt_images], rows, len(gt_boxes))
+        best = torch.full_like(best_iou, len(gt_boxes), dtype=torch.long).scatter_reduce(0, images, rows, "amin")
+        return best_iou > 0, best, best_iou
 
     def decode(self, outputs: dict[str, Tensor], score_threshold: float = 0.001, nms_pre: int = 3000, nms_iou: float = 0.65, max_detections: int = 300) -> list[Detections]:
         """Keep the scores above the threshold, the highest of each level, the boxes with an area, and run the class-wise NMS.
@@ -275,31 +280,13 @@ class RTMDetSepNormLike(Head):
         boxes = torch.cat([points - reg[..., :2], points + reg[..., 2:]], dim=-1)
         sizes = boxes.new_tensor([width, height, width, height])
 
-        # ground truth in pixels, padded to the largest number of boxes
-        most = max([len(t.labels) for t in targets] + [0])
-        gt_boxes = boxes.new_zeros(len(targets), most, 4)
-        gt_labels = torch.zeros(len(targets), most, dtype=torch.long, device=boxes.device)
-        gt_mask = torch.zeros(len(targets), most, dtype=torch.bool, device=boxes.device)
+        # ground truth of every image in a row, in pixels
+        gt_boxes = box_convert(torch.cat([t.boxes for t in targets]).float(), "cxcywh", "xyxy") * sizes
+        gt_labels = torch.cat([t.labels for t in targets])
+        gt_images = torch.tensor([i for i, t in enumerate(targets) for _ in range(len(t.labels))], dtype=torch.long, device=boxes.device)
 
-        for i, target in enumerate(targets):
-            count = len(target.labels)
-            gt_boxes[i, :count] = box_convert(target.boxes.float(), "cxcywh", "xyxy") * sizes
-            gt_labels[i, :count] = target.labels
-            gt_mask[i, :count] = True
-
-        # assignment of each image
         with torch.no_grad():
-            scores = cls.sigmoid()
-            positive = torch.zeros_like(cls[..., 0], dtype=torch.bool)
-            best = torch.zeros_like(cls[..., 0], dtype=torch.long)
-            iou = torch.zeros_like(cls[..., 0])
-
-            for i, target in enumerate(targets):
-                count = len(target.labels)
-
-                if count:
-                    assigned = self.assign(scores[i:i + 1], boxes[i:i + 1], points, gt_boxes[i:i + 1, :count], gt_labels[i:i + 1, :count], gt_mask[i:i + 1, :count])
-                    positive[i], best[i], iou[i] = [value[0] for value in assigned]
+            positive, best, iou = self.assign(cls.sigmoid(), boxes, points, gt_boxes, gt_labels, gt_images)
 
         batch_ids, point_ids = positive.nonzero(as_tuple=True)
         pos_iou = iou[batch_ids, point_ids]
@@ -307,14 +294,14 @@ class RTMDetSepNormLike(Head):
 
         # quality focal loss, where the target of a positive is the IoU at its class
         target = torch.zeros_like(cls)
-        target[batch_ids, point_ids, gt_labels[batch_ids, pos_gt]] = pos_iou
+        target[batch_ids, point_ids, gt_labels[pos_gt]] = pos_iou
         bce = F.binary_cross_entropy_with_logits(cls, target, reduction="none")
         focal = bce * (target - cls.sigmoid()).abs().pow(self.qfl_beta)
         loss_cls = self.cls_weight * focal.sum() / pos_iou.sum().clamp(min=1.0)
 
         # GIoU loss weighted by the IoU
         if len(pos_iou):
-            giou = generalized_box_iou_loss(boxes[batch_ids, point_ids], gt_boxes[batch_ids, pos_gt], reduction="none")
+            giou = generalized_box_iou_loss(boxes[batch_ids, point_ids], gt_boxes[pos_gt], reduction="none")
             loss_box = self.box_weight * (giou * pos_iou).sum() / pos_iou.sum().clamp(min=1.0)
         else:
             loss_box = boxes.sum() * 0

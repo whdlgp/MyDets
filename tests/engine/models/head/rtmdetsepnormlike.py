@@ -122,10 +122,10 @@ def check_head() -> None:
     gt_labels = torch.tensor([[0, 3, 0], [2, 0, 0], [1, 1, 2]])
     gt_mask = torch.tensor([[True, True, False], [True, False, False], [True, True, True]])
     scores = cls.sigmoid()
-    got = head.assign(scores, boxes, points, gt_boxes, gt_labels, gt_mask)
+    got = head.assign(scores, boxes, points, gt_boxes[gt_mask], gt_labels[gt_mask], gt_mask.nonzero()[:, 0])
     want = reference_assign(scores, boxes, points, gt_boxes, gt_labels, gt_mask)
     print(f"assigner: {got[0].sum().item()} positive points of {got[0].numel()}, same as the loops: {torch.equal(got[0], want[0])}")
-    assert torch.equal(got[0], want[0]) and torch.equal(got[1][got[0]], want[1][want[0]]) and torch.allclose(got[2][got[0]], want[2][want[0]].float(), atol=1e-5)
+    assert torch.equal(got[0], want[0]) and torch.equal(gt_boxes[gt_mask][got[1][got[0]]], gt_boxes[want[0].nonzero()[:, 0], want[1][want[0]]]) and torch.allclose(got[2][got[0]], want[2][want[0]].float(), atol=1e-5)
     assert (got[0].sum(1) <= torch.tensor([26, 13, 39])).all() and (got[0].sum(1) > 0).all()
 
     # the loss on the same assignment, written out with loops
