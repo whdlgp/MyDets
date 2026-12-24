@@ -1,3 +1,4 @@
+from collections import Counter
 from contextlib import suppress
 from pathlib import Path
 import time
@@ -62,10 +63,10 @@ class Checkpoint:
         if not fitting:
             raise ValueError(f"no layer of {self.path} fits the model")
 
-        kept = [name for name in current if name not in fitting]
+        kept = Counter(name.split(".")[0] for name in current if name not in fitting)
         model.load_state_dict(fitting, strict=False)
-        kept_names = f" ({', '.join(kept)})" if kept else ""
-        print(f"init weights: {len(fitting)} loaded, {len(kept)} kept{kept_names}")
+        kept_parts = f" ({', '.join(f'{part} {count}' for part, count in kept.items())})" if kept else ""
+        print(f"init weights: {len(fitting)} loaded, {kept.total()} kept{kept_parts}")
 
 
 def move_to_cpu(value: object) -> object:
