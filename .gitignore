@@ -23,6 +23,7 @@ uv.lock
 
 # Output
 /runs/
+/inference_examples/*/*.jpg
 
 # User Config files
 /configs/user/

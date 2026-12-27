@@ -1,0 +1,17 @@
+[project]
+name = "mydets-inference"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+]
+
+[project.optional-dependencies]
+onnxruntime = ["onnxruntime"]
+onnxruntime-cu12 = ["onnxruntime-gpu[cuda,cudnn]==1.26.0", "nvidia-cudnn-cu12==9.10.2.21", "nvidia-cublas-cu12==12.9.2.10"]
+onnxruntime-cu13 = ["onnxruntime-gpu[cuda,cudnn]>=1.27"]
+
+[tool.uv]
+package = false
+conflicts = [[{ extra = "onnxruntime" }, { extra = "onnxruntime-cu12" }, { extra = "onnxruntime-cu13" }]]

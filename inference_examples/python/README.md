@@ -1,0 +1,59 @@
+# MyDets inference in Python
+
+Runs an ONNX file exported by MyDets. MyDets and PyTorch are not needed.
+
+| Backend | File |
+| --- | --- |
+| [ONNX Runtime](#onnx-runtime) | `main_onnxruntime.py` |
+
+## Export ONNX
+
+If you have no ONNX file, export one in the root of MyDets
+
+```
+uv run -m cli onnx export <name>
+```
+
+Example
+
+```
+uv run -m cli onnx export openimages_cspnextlike_m
+```
+
+Saved in `runs/<name>/export/`.
+
+## Usage
+
+Every backend takes the same arguments, in `inference_examples/python/`
+
+```
+uv sync --extra <extra>
+uv run main_<backend>.py <onnx> <names.txt> <image> [--device DEVICE] [--score SCORE] [--size WIDTH HEIGHT]
+```
+
+- `--score`: minimum score of the detections, 0.3 by default
+- `--size`: input size of an ONNX exported with `--dynamic`, multiples of 32, 512 512 by default
+
+Prints the time of each step and saves the drawn image as `<image>_<backend>.jpg` in the current folder.
+
+## ONNX Runtime
+
+| Extra | Device |
+| --- | --- |
+| `onnxruntime-cu13` | `cuda` (default) |
+| `onnxruntime-cu12` | `cuda` (default), GTX 10 series or older |
+| `onnxruntime` | `cpu` |
+
+Example on an NVIDIA GPU
+
+```
+uv sync --extra onnxruntime-cu13
+uv run main_onnxruntime.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg
+```
+
+Example on a CPU
+
+```
+uv sync --extra onnxruntime
+uv run main_onnxruntime.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg --device cpu
+```
