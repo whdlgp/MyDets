@@ -11,7 +11,14 @@ dependencies = [
 onnxruntime = ["onnxruntime"]
 onnxruntime-cu12 = ["onnxruntime-gpu[cuda,cudnn]==1.26.0", "nvidia-cudnn-cu12==9.10.2.21", "nvidia-cublas-cu12==12.9.2.10"]
 onnxruntime-cu13 = ["onnxruntime-gpu[cuda,cudnn]>=1.27"]
+ncnn = ["ncnn", "pnnx", "onnx"]
 
 [tool.uv]
 package = false
+# pnnx runs without PyTorch
+override-dependencies = ["torch ; sys_platform == 'never'"]
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 conflicts = [[{ extra = "onnxruntime" }, { extra = "onnxruntime-cu12" }, { extra = "onnxruntime-cu13" }]]

@@ -5,6 +5,7 @@ Runs an ONNX file exported by MyDets. MyDets and PyTorch are not needed.
 | Backend | File |
 | --- | --- |
 | [ONNX Runtime](#onnx-runtime) | `main_onnxruntime.py` |
+| [ncnn](#ncnn) | `main_ncnn.py` |
 
 ## Export ONNX
 
@@ -56,4 +57,26 @@ Example on a CPU
 ```
 uv sync --extra onnxruntime
 uv run main_onnxruntime.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg --device cpu
+```
+
+## ncnn
+
+| Extra | Device |
+| --- | --- |
+| `ncnn` | `vulkan` (default), `cpu` |
+
+Converts the ONNX file first, and saves the `.ncnn.param` and `.ncnn.bin` files in `build/ncnn/`.
+
+Example with Vulkan
+
+```
+uv sync --extra ncnn
+uv run main_ncnn.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg
+```
+
+Example on a CPU
+
+```
+uv sync --extra ncnn
+uv run main_ncnn.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg --device cpu
 ```
