@@ -30,7 +30,10 @@ uv run -m webui --secure
 
 ## Trainings
 
-<img src="../assets/webui/trainings.png" alt="Trainings" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/trainings-dark.png">
+  <img src="../assets/webui/trainings-light.png" alt="Trainings" width="720">
+</picture>
 
 - Every training in `runs/`, filtered by state
 - New training: choose a config and a free device
@@ -46,21 +49,36 @@ A training has five tabs.
 | Export | ONNX export, quantization, verify and inference |
 | Config | The config of the training, which can be copied |
 
-<img src="../assets/webui/monitor.png" alt="Monitor" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/monitor-dark.png">
+  <img src="../assets/webui/monitor-light.png" alt="Monitor" width="720">
+</picture>
 
-<img src="../assets/webui/predict.png" alt="Predict" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/predict-dark.png">
+  <img src="../assets/webui/predict-light.png" alt="Predict" width="720">
+</picture>
 
-<img src="../assets/webui/export.png" alt="Export" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/export-dark.png">
+  <img src="../assets/webui/export-light.png" alt="Export" width="720">
+</picture>
 
 ## Configs
 
-<img src="../assets/webui/configs.png" alt="Configs" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/configs-dark.png">
+  <img src="../assets/webui/configs-light.png" alt="Configs" width="720">
+</picture>
 
 - Presets in `configs/`, your configs in `configs/user/`
 - A preset or a finished config is read-only, copy it to change it
 - Delete: only your configs, not presets
 
-<img src="../assets/webui/config-editor.png" alt="Config editor" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/config-editor-dark.png">
+  <img src="../assets/webui/config-editor-light.png" alt="Config editor" width="720">
+</picture>
 
 - Edit with the form or as YAML text
 - The right side shows the YAML that will be saved
@@ -68,20 +86,29 @@ A training has five tabs.
 
 ## Datasets
 
-<img src="../assets/webui/datasets.png" alt="Datasets" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/datasets-dark.png">
+  <img src="../assets/webui/datasets-light.png" alt="Datasets" width="720">
+</picture>
 
 - Shows the datasets in `data/`
 - Downloads a dataset, and can shrink large images while downloading
 - To add your own, copy it into `data/` in the layout shown on the page
 
-<img src="../assets/webui/dataset.png" alt="Dataset" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/dataset-dark.png">
+  <img src="../assets/webui/dataset-light.png" alt="Dataset" width="720">
+</picture>
 
 - File counts, classes
 - Random images with labels drawn
 
 ## Schedules
 
-<img src="../assets/webui/schedule.png" alt="Schedule" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/webui/schedule-dark.png">
+  <img src="../assets/webui/schedule-light.png" alt="Schedule" width="720">
+</picture>
 
 - Choose devices and configs, change the order, save
 - Stopped trainings start first, then new ones

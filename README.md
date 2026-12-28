@@ -106,6 +106,34 @@ Check it
 uv run -m cli dataset summary <name>
 ```
 
+## Example
+
+Trained on `openimages`, 52 classes
+
+| Model | Input | Parameters | mAP50-95 |
+| --- | --- | --- | --- |
+| `openimages_cspdarknet53tinylike` | 416x416 | 5.0M | 0.391 |
+| `openimages_cspnextlike_m` | 512x512 | 23.2M | 0.524 |
+| `openimages_cspnextlike_m_deim` | 512x512 | 24.0M | 0.554 |
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/trainings-dark.png">
+    <img src="assets/trainings-light.png" alt="Trainings" width="560" align="top">
+  </picture>
+  <br>
+  <sup>Example 1. List of trainings</sup>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/monitor-dark.png">
+    <img src="assets/monitor-light.png" alt="Monitor" width="560" align="top">
+  </picture>
+  <br>
+  <sup>Example 2. Training in progress</sup>
+</p>
+
 ## References
 
 | Component | Source |
