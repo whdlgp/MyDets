@@ -12,6 +12,7 @@ onnxruntime = ["onnxruntime"]
 onnxruntime-cu12 = ["onnxruntime-gpu[cuda,cudnn]==1.26.0", "nvidia-cudnn-cu12==9.10.2.21", "nvidia-cublas-cu12==12.9.2.10"]
 onnxruntime-cu13 = ["onnxruntime-gpu[cuda,cudnn]>=1.27"]
 ncnn = ["ncnn", "pnnx", "onnx"]
+tensorrt-cu13 = ["tensorrt-cu13>=11.5", "cuda-bindings==13.*"]
 
 [tool.uv]
 package = false
@@ -21,4 +22,9 @@ required-environments = [
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
-conflicts = [[{ extra = "onnxruntime" }, { extra = "onnxruntime-cu12" }, { extra = "onnxruntime-cu13" }]]
+# one backend at a time
+conflicts = [[
+    { extra = "onnxruntime" }, { extra = "onnxruntime-cu12" }, { extra = "onnxruntime-cu13" },
+    { extra = "ncnn" },
+    { extra = "tensorrt-cu13" },
+]]

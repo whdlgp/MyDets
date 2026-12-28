@@ -6,6 +6,7 @@ Runs an ONNX file exported by MyDets. MyDets and PyTorch are not needed.
 | --- | --- |
 | [ONNX Runtime](#onnx-runtime) | `main_onnxruntime.py` |
 | [ncnn](#ncnn) | `main_ncnn.py` |
+| [TensorRT](#tensorrt) | `main_tensorrt.py` |
 
 ## Export ONNX
 
@@ -65,7 +66,7 @@ uv run main_onnxruntime.py ../../runs/openimages_cspnextlike_m/export/best_map_5
 | --- | --- |
 | `ncnn` | `vulkan` (default), `cpu` |
 
-Converts the ONNX file first, and saves the `.ncnn.param` and `.ncnn.bin` files in `build/ncnn/`.
+The `.ncnn.param` and `.ncnn.bin` are saved in `build/ncnn/`.
 
 Example with Vulkan
 
@@ -79,4 +80,19 @@ Example on a CPU
 ```
 uv sync --extra ncnn
 uv run main_ncnn.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg --device cpu
+```
+
+## TensorRT
+
+| Extra | Device |
+| --- | --- |
+| `tensorrt-cu13` | `cuda`, GTX 16 series or newer, driver 580 or newer |
+
+The engine is saved in `build/tensorrt/`.
+
+Example on an NVIDIA GPU
+
+```
+uv sync --extra tensorrt-cu13
+uv run main_tensorrt.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg
 ```
