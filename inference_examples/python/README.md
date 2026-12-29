@@ -4,9 +4,13 @@ Runs an ONNX file exported by MyDets. MyDets and PyTorch are not needed.
 
 | Backend | File |
 | --- | --- |
+| [OpenCV 5](#opencv-5) | `main_opencv.py` |
 | [ONNX Runtime](#onnx-runtime) | `main_onnxruntime.py` |
 | [ncnn](#ncnn) | `main_ncnn.py` |
 | [TensorRT](#tensorrt) | `main_tensorrt.py` |
+
+If you just want to try it out, start with OpenCV 5.  
+It's a bit slower, but the easiest one to get running.
 
 ## Export ONNX
 
@@ -37,6 +41,19 @@ uv run main_<backend>.py <onnx> <names.txt> <image> [--device DEVICE] [--score S
 - `--size`: input size of an ONNX exported with `--dynamic`, multiples of 32, 512 512 by default
 
 Prints the time of each step and saves the drawn image as `<image>_<backend>.jpg` in the current folder.
+
+## OpenCV 5
+
+| Extra | Device |
+| --- | --- |
+| none | `cpu` |
+
+Example on a CPU
+
+```
+uv sync
+uv run main_opencv.py ../../runs/openimages_cspnextlike_m/export/best_map_512x512.onnx ../../runs/openimages_cspnextlike_m/names.txt ../dog.jpg
+```
 
 ## ONNX Runtime
 
