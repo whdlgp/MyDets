@@ -34,6 +34,8 @@ CLI: [docs/cli.md](docs/cli.md)
 uv run -m cli train start <config>
 ```
 
+Inference examples of the exported model by language: [Python](inference_examples/python/README.md), [C++](inference_examples/cpp/README.md)
+
 ## Structure
 
 ```
@@ -48,6 +50,7 @@ MyDets
 ├─ supervisor/          starts, stops and tracks background processes
 ├─ cli/                 command line
 ├─ webui/               web UI
+├─ inference_examples/  inference examples of the exported model by language
 ├─ configs/             preset configs
 │  └─ user/             your configs
 ├─ data/                datasets
@@ -79,13 +82,15 @@ To add one, subclass `Backbone`, `Neck` or `Head` in `engine/models/base.py` and
 
 ```
 data/<name>
-├─ names.txt        one class name per line
+├─ names.txt        class names, one per line
 ├─ train
 │  ├─ images
-│  └─ labels        one txt per image, same file name
+│  ├─ labels        one .txt per image
+│  └─ ignores       optional, boxes to ignore, as the labels
 └─ val
    ├─ images
-   └─ labels
+   ├─ labels
+   └─ ignores
 ```
 
 Label file, one box per line, normalized to 0~1
@@ -108,7 +113,7 @@ uv run -m cli dataset summary <name>
 
 ## Example
 
-Trained on `openimages`, 52 classes
+Trained on [OpenImagesV7-Unofficial-Curated-Detection](https://huggingface.co/datasets/choygdev/OpenImagesV7-Unofficial-Curated-Detection), 52 classes
 
 | Model | Input | Parameters | mAP50-95 |
 | --- | --- | --- | --- |
