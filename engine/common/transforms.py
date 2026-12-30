@@ -134,6 +134,10 @@ class Normalize:
         self.mean = torch.tensor(mean).reshape(1, 3, 1, 1)
         self.std = torch.tensor(std).reshape(1, 3, 1, 1)
 
+        # normalized value of each pixel value, for each RGB channel
+        values = torch.arange(256).reshape(-1, 1) / 255
+        self.table = ((values - self.mean.flatten()) / self.std.flatten()).unsqueeze(0).numpy()
+
     def __call__(self, batch: Batch) -> tuple[Tensor, list[Targets]]:
         """Convert the batch to the model input.
 
@@ -145,10 +149,14 @@ class Normalize:
         """
         check_sizes(batch, "Normalize")
 
-        # bgr to rgb
-        images = torch.from_numpy(np.stack(batch.images)).permute(0, 3, 1, 2).flip(1)
-        images = (images.float() / 255 - self.mean) / self.std
-        height, width = images.shape[-2:]
+        # bgr to rgb, normalized by the table
+        width, height = batch.size
+        images = np.empty((len(batch.images), height, width, 3), np.float32)
+
+        for image, output in zip(batch.images, images):
+            cv2.LUT(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), self.table, output)
+
+        images = torch.from_numpy(images).permute(0, 3, 1, 2)
         scale = torch.tensor([width, height, width, height])
         targets = []
 
