@@ -243,6 +243,46 @@ class Postprocess:
         return boxes, scores, labels
 
     @staticmethod
+    def decode_mytiny(
+        model_outputs: dict[str, np.ndarray], info: ModelInfo,
+        score_threshold: float, nms_iou: float = 0.65, max_detections: int = 300
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Decode the outputs of MyTinyHead, whose cells predict the objectness, the box and the classes of one object each.
+
+        Args:
+            model_outputs: raw outputs by name, with a batch size of 1.
+            info: metadata of the onnx file.
+            score_threshold: scores of the detections must be above it.
+            nms_iou: IoU threshold of the class-wise NMS. Defaults to 0.65.
+            max_detections: maximum number of detections. Defaults to 300.
+
+        Returns:
+            Boxes as xyxy in pixels of the model input of shape (N, 4), scores and labels of shape (N,), from the highest score.
+        """
+        width, height = info.input_size
+        obj, raw, cls = model_outputs["obj"][0, 0], model_outputs["boxes"][0], model_outputs["cls"][0]
+
+        # objectness times the probability of the best class
+        exponentials = np.exp(cls - cls.max(axis=0))
+        probabilities = exponentials / exponentials.sum(axis=0)
+        cell_scores = probabilities.max(axis=0) / (1 + np.exp(-obj))
+
+        # decode only the cells above the threshold
+        rows, columns = np.nonzero(cell_scores > score_threshold)
+        scores = cell_scores[rows, columns]
+        labels = probabilities.argmax(axis=0)[rows, columns]
+
+        # offset of the center in the cell and normalized size to xyxy in pixels
+        picked = 1 / (1 + np.exp(-raw[:, rows, columns].T))
+        cells = np.stack([columns, rows], axis=1)
+        centers = (cells + picked[:, :2]) / obj.shape[::-1]
+        sizes = picked[:, 2:]
+        boxes = np.concatenate([centers - sizes / 2, centers + sizes / 2], axis=1) * [width, height, width, height]
+
+        keep = Postprocess.nms(boxes, scores, labels, nms_iou)[:max_detections]
+        return boxes[keep], scores[keep], labels[keep]
+
+    @staticmethod
     def nms(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, iou_threshold: float) -> list[int]:
         """Keep the highest score among the overlapping boxes of a class.
 
@@ -291,7 +331,8 @@ class Postprocess:
 # decoding of each head name in the metadata
 DECODERS = {
     "RTMDetSepNormLike": Postprocess.decode_rtmdet,
-    "DFINEDecoderLike": Postprocess.decode_dfine
+    "DFINEDecoderLike": Postprocess.decode_dfine,
+    "MyTinyHead": Postprocess.decode_mytiny
 }
 
 

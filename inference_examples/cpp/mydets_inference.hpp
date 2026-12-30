@@ -307,6 +307,74 @@ public:
         return select(boxes, scores, labels, order, max_detections);
     }
 
+    // Decode the outputs of MyTinyHead, whose cells predict the objectness, the box and the classes of one object each
+    static Decoded decode_mytiny(const std::map<std::string, cv::Mat>& model_outputs, const ModelInfo& info,
+                                 float score_threshold, float nms_iou = 0.65f, int max_detections = 300)
+    {
+        // obj: (1, 1, rows, columns), raw: (1, 4, rows, columns), cls: (1, classes, rows, columns)
+        const cv::Mat& obj = model_outputs.at("obj");
+        const cv::Mat& raw = model_outputs.at("boxes");
+        const cv::Mat& cls = model_outputs.at("cls");
+        const int rows = obj.size[2];
+        const int columns = obj.size[3];
+        const float cell_width = static_cast<float>(info.input_size.width) / columns;
+        const float cell_height = static_cast<float>(info.input_size.height) / rows;
+        std::vector<cv::Vec4f> boxes;
+        std::vector<float> scores;
+        std::vector<int> labels;
+        boxes.reserve(max_detections);
+        scores.reserve(max_detections);
+        labels.reserve(max_detections);
+
+        for (int row = 0; row < rows; ++row)
+        {
+            for (int column = 0; column < columns; ++column)
+            {
+                const float objectness = sigmoid(obj.ptr<float>(0, 0, row)[column]);
+
+                // The score is never above the objectness
+                if (objectness <= score_threshold)
+                    continue;
+
+                // Best class
+                int label = 0;
+
+                for (int i = 1; i < cls.size[1]; ++i)
+                {
+                    if (cls.ptr<float>(0, i, row)[column] > cls.ptr<float>(0, label, row)[column])
+                        label = i;
+                }
+
+                // Probability of the best class by the softmax
+                const float best_logit = cls.ptr<float>(0, label, row)[column];
+                float sum = 0.0f;
+
+                for (int i = 0; i < cls.size[1]; ++i)
+                    sum += std::exp(cls.ptr<float>(0, i, row)[column] - best_logit);
+
+                const float score = objectness / sum;
+
+                if (score <= score_threshold)
+                    continue;
+
+                // Offset of the center in the cell and normalized size to xyxy in pixels
+                const float center_x = (column + sigmoid(raw.ptr<float>(0, 0, row)[column])) * cell_width;
+                const float center_y = (row + sigmoid(raw.ptr<float>(0, 1, row)[column])) * cell_height;
+                const float box_width = sigmoid(raw.ptr<float>(0, 2, row)[column]) * info.input_size.width;
+                const float box_height = sigmoid(raw.ptr<float>(0, 3, row)[column]) * info.input_size.height;
+                const float x1 = center_x - box_width / 2;
+                const float y1 = center_y - box_height / 2;
+
+                boxes.emplace_back(x1, y1, x1 + box_width, y1 + box_height);
+                scores.push_back(score);
+                labels.push_back(label);
+            }
+        }
+
+        const std::vector<int> keep = nms(boxes, scores, labels, nms_iou);
+        return select(boxes, scores, labels, keep, max_detections);
+    }
+
     // Keep the highest score among the overlapping boxes of a class
     // Returns the indices of the kept boxes, from the highest score
     static std::vector<int> nms(const std::vector<cv::Vec4f>& boxes, const std::vector<float>& scores,
@@ -368,6 +436,11 @@ public:
     }
 
 private:
+    static float sigmoid(float logit)
+    {
+        return 1 / (1 + std::exp(-logit));
+    }
+
     // Indices of the scores, from the highest one
     static std::vector<int> sort_scores(const std::vector<float>& scores)
     {
@@ -509,6 +582,9 @@ private:
 
         if (info.head == "DFINEDecoderLike")
             return Postprocess::decode_dfine(model_outputs, info, score_threshold);
+
+        if (info.head == "MyTinyHead")
+            return Postprocess::decode_mytiny(model_outputs, info, score_threshold);
 
         throw std::runtime_error("unknown head " + info.head);
     }

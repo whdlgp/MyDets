@@ -72,9 +72,9 @@ model:
 
 | Part | Implementations |
 | --- | --- |
-| Backbone | `CSPDarknet53Tiny`, `CSPDarknet53TinyLike`, `CSPNeXtLike` |
-| Neck | `PAFPNLike`, `CSPNeXtPAFPN`, `HybridEncoder` |
-| Head | `RTMDetSepNormLike`, `DFINEDecoderLike` |
+| Backbone | `CSPDarknet53Tiny`, `CSPDarknet53TinyLike`, `CSPNeXtLike`, `ConvNeXtLike` |
+| Neck | `PAFPNLike`, `CSPNeXtPAFPN`, `HybridEncoder`, `MyTinyNeck` |
+| Head | `RTMDetSepNormLike`, `DFINEDecoderLike`, `MyTinyHead` |
 
 To add one, subclass `Backbone`, `Neck` or `Head` in `engine/models/base.py` and register it in `engine/models/builder.py`.
 
@@ -152,6 +152,9 @@ Trained on [OpenImagesV7-Unofficial-Curated-Detection](https://huggingface.co/da
 | HybridEncoder | [DETRs Beat YOLOs on Real-time Object Detection](https://arxiv.org/abs/2304.08069) |
 | D-FINE decoder | [D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement](https://arxiv.org/abs/2410.13842) |
 | DEIM mosaic, matchability-aware loss, flat cosine schedule | [DEIM: DETR with Improved Matching for Fast Convergence](https://arxiv.org/abs/2412.04234) |
+| MyTinyNeck, MyTinyHead | [whdlgp/MyTinyDetector](https://github.com/whdlgp/MyTinyDetector) |
+| ConvNeXt | [A ConvNet for the 2020s](https://arxiv.org/abs/2201.03545) |
+| DropBlock | [DropBlock: A regularization method for convolutional networks](https://arxiv.org/abs/1810.12890) |
 | MixUp | [mixup: Beyond Empirical Risk Minimization](https://arxiv.org/abs/1710.09412) |
 | MixUp for detection | [Bag of Freebies for Training Object Detection Neural Networks](https://arxiv.org/abs/1902.04103) |
 | IoU crop, zoom out, photometric distortion | [SSD: Single Shot MultiBox Detector](https://arxiv.org/abs/1512.02325) |
