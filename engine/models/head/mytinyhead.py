@@ -2,6 +2,7 @@
 # differences:
 #   - cell with several objects: the last object only (original mixed their classes)
 #   - nms: per class (original across classes)
+#   - class loss: averaged over objects (original over objects and classes)
 
 import torch
 from torch import Tensor, nn
@@ -132,5 +133,5 @@ class MyTinyHead(Head):
 
         # class probabilities
         one_hot = F.one_hot(gt_labels[picked], self.num_classes).to(cls)
-        loss_cls = F.mse_loss(cls[cells].softmax(1), one_hot)
+        loss_cls = F.mse_loss(cls[cells].softmax(1), one_hot, reduction="sum") / len(cells)
         return {"loss": loss_obj + loss_box + loss_cls, "obj": loss_obj, "box": loss_box, "cls": loss_cls}
