@@ -61,7 +61,7 @@ class ConvNeXtBlock(nn.Module):
         Args:
             channels: input and output channels.
             drop_probability: probability of skipping the block for an image in training. Defaults to 0.0.
-            layer_scale: initial scale of each channel. Defaults to 1e-6.
+            layer_scale: initial scale of each channel. Defaults to 1e-06.
             norm: "ln", "gn" or "bn". Defaults to "ln".
             activation: function that creates the activation, such as an activation class. Defaults to nn.GELU.
         """
@@ -102,7 +102,7 @@ class ConvNeXtLike(Backbone):
             depths: number of blocks of each of the four stages. Defaults to (3, 3, 9, 3).
             widths: channels of each of the four stages. Defaults to (96, 192, 384, 768).
             stochastic_depth: probability of skipping the last block in training, rising linearly from 0 at the first one. Defaults to 0.1.
-            layer_scale: initial scale of each channel of the blocks. Defaults to 1e-6.
+            layer_scale: initial scale of each channel of the blocks. Defaults to 1e-06.
             norm: "ln", "gn" or "bn" for every normalization, where gn needs channels divisible by 16. Defaults to "ln".
             activation: function that creates the activation, such as an activation class. Defaults to nn.GELU.
         """
